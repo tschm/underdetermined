@@ -24,6 +24,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.linalg import solve_triangular
 from scipy.sparse.linalg import lsqr
+import sys
+from fractions import Fraction
+
+sys.path.insert(0, "fragments")
+from mean_by_recursion import moving_sum as ms_sparse, conditional_mean  # noqa: E402
+from kalman_smoother import kalman_smoother  # noqa: E402
+from noisy_sums import ridge  # noqa: E402
 
 rng = np.random.default_rng(0)
 eps = np.finfo(float).eps
@@ -81,10 +88,12 @@ for n in (91, 391, 991, 1991):
     N = n + W - 1
     print(f"   N={N:5d}  sigma_max {sv[0]:.4f}  sigma_min*N {sv[-1] * N:.4f} (5pi = {5 * np.pi:.4f})"
           f"  kappa {sv[0] / sv[-1]:.1f} (2N/pi = {2 * N / np.pi:.1f})")
-    lo = 1 / (np.sqrt(0.4) * N + np.sqrt(N / 10 + 1))
-    up = np.sin(10 * np.pi / N) / np.cos(np.pi / N)
-    assert lo <= sv[-1] <= up and sv[0] <= 10
-    print(f"           Proposition bounds: {lo * N:.3f}/N <= sigma_min <= {up * N:.3f}/N")
+    lo = np.sin(np.pi / (2 * (-(-n // W) + 1)))               # sin(pi / (2 (ceil(n/10) + 1)))
+    up = 5 * np.pi / (n + 1) * np.sqrt(1 + 45.6 / (n + 1))
+    smax_lo = np.sqrt((100 * (n - 9) + 570) / n)
+    assert lo <= sv[-1] <= up and smax_lo <= sv[0] <= 10
+    print(f"           Proposition bounds: {lo * N:.4f}/N <= sigma_min <= {up * N:.4f}/N,"
+          f"  {smax_lo:.4f} <= sigma_max <= 10")
 
 
 # 3. accuracy of the methods on random matrices of prescribed condition
@@ -134,7 +143,7 @@ print(f"   {'kappa':>7}  " + "  ".join(f"{k[:10]:>10}" for k in methods))
 for i in range(0, len(kappas), 4):
     print(f"   {kappas[i]:7.0e}  " + "  ".join(f"{err[k][i]:10.1e}" for k in methods))
 
-fig, ax = plt.subplots(figsize=(6.4, 4.2))
+fig, (axL, ax) = plt.subplots(1, 2, figsize=(11, 4.2))
 for k, mk in zip(methods, "osd^v"):
     ax.loglog(kappas, np.maximum(err[k], eps / 10), marker=mk, ms=4, lw=1, label=k)
 ax.loglog(kappas, eps * kappas, "k--", lw=0.8, label=r"$\varepsilon\,\kappa$")
@@ -142,9 +151,59 @@ ax.loglog(kappas, eps * kappas**2, "k:", lw=0.8, label=r"$\varepsilon\,\kappa^2$
 ax.set_ylim(1e-17, 10)
 ax.set_xlabel(r"$\kappa(A)$")
 ax.set_ylabel(r"$\|\hat x - x^\dagger\| / \|x^\dagger\|$")
-ax.set_title(rf"Minimum-norm solution, $m={m}$, $n={n}$")
+ax.set_title(rf"Random ${m}\times{n}$ matrices")
 ax.legend(fontsize=8, loc="upper left")
 ax.grid(True, which="major", lw=0.3)
+
+
+# the same comparison on the moving-sum matrix, against A^+ s computed exactly in rationals
+def exact_mean(s):
+    S = [Fraction(v) for v in s]
+    N = len(S) + W - 1
+    c = [Fraction(0)] * N
+    for i in range(W, N):
+        c[i] = c[i - W] + S[i - W + 1] - S[i - W]
+    Nr = [len(range(r, N, W)) for r in range(W)]
+    cbar = [sum(c[r::W], Fraction(0)) / Nr[r] for r in range(W)]
+    mu = (S[0] + sum(cbar)) / sum(Fraction(1, k) for k in Nr)
+    return np.array([float(mu / Nr[i % W] - cbar[i % W] + c[i]) for i in range(N)])
+
+
+def dense_qr(A, b):
+    return qr(A.toarray(), b)
+
+
+def dense_sne(A, b):
+    return sne(A.toarray(), b)
+
+
+example = {"normal equations (banded)": (lambda A, b: ridge(b, 0.0), 10**5),
+           "seminormal equations": (dense_sne, 3000), "QR of $A^T$": (dense_qr, 3000),
+           "LSQR from $x=0$": (lsqr0, 10**4), "Kalman smoother": (lambda A, b: kalman_smoother(b)[0], 10**5),
+           "$O(N)$ formula": (lambda A, b: conditional_mean(b), 10**5)}
+Ns_ex = np.array([100, 300, 1000, 3000, 10000, 30000, 100000])
+err_ex = {k: [] for k in example}
+for N in Ns_ex:
+    A = ms_sparse(N - W + 1)
+    b = A @ rng.standard_normal(N)
+    ref = exact_mean(b)
+    for k, (f, cap) in example.items():
+        err_ex[k].append(np.linalg.norm(f(A, b) - ref) / np.linalg.norm(ref) if N <= cap else np.nan)
+print("3b. moving sums: relative error against exact A^+ s")
+print(f"   {'N':>7}  " + "  ".join(f"{k[:10]:>10}" for k in example))
+for i, N in enumerate(Ns_ex):
+    print(f"   {N:7d}  " + "  ".join(f"{err_ex[k][i]:10.1e}" for k in example))
+for k, mk in zip(example, "osdv*x"):
+    axL.loglog(Ns_ex, np.maximum(err_ex[k], eps / 10), marker=mk, ms=4, lw=1, label=k)
+kap = 2 * Ns_ex / np.pi
+axL.loglog(Ns_ex, eps * kap, "k--", lw=0.8, label=r"$\varepsilon\,\kappa$")
+axL.loglog(Ns_ex, eps * kap**2, "k:", lw=0.8, label=r"$\varepsilon\,\kappa^2$")
+axL.set_ylim(1e-17, 1e-4)
+axL.set_xlabel("$N$")
+axL.set_ylabel(r"$\|\hat x - x^\dagger\| / \|x^\dagger\|$")
+axL.set_title(r"Moving sums, $\kappa(A)\approx 2N/\pi$")
+axL.legend(fontsize=7, loc="upper left")
+axL.grid(True, which="major", lw=0.3)
 fig.tight_layout()
 fig.savefig("underdetermined.png", dpi=200)
 
@@ -162,11 +221,6 @@ for x0 in (np.zeros(A.shape[1]), rng.standard_normal(A.shape[1])):
           f"{np.linalg.norm(x - (x0 + Ap @ (s - A @ x0))):.1e}")
 
 # 5. the example itself: posterior mean, bands and samples; error per entry against N
-import sys
-sys.path.insert(0, "fragments")
-from mean_by_recursion import moving_sum as ms_sparse, conditional_mean  # noqa: E402
-from noisy_sums import ridge  # noqa: E402
-
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 3.8), gridspec_kw={"width_ratios": [1.6, 1]})
 N = 100
 A = ms_sparse(N - W + 1)

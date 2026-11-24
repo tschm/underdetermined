@@ -180,29 +180,33 @@ The symbol of the Toeplitz matrix $A$ is $a(\theta)=\sum_{k=0}^{9}e^{ik\theta}$,
 \[
 c_r=|a'(\theta_r)|=\frac{5}{\sin(\pi r/10)},\qquad r=1,\dots,9,
 \]
-which is smallest, $c_5=5$, at the zero $\theta=\pi$. A singular vector must vanish near both ends of $x$, so it cannot be closer to a zero than a frequency offset of about $\pi/N$. This suggests
+which is smallest, $c_5=5$, at the zero $\theta=\pi$. A singular vector must vanish near both ends of $x$, so it cannot sit closer to a zero than a frequency offset of about $\pi/N$. This suggests
 \[
 \sigma_{\min}(A)\approx\frac{5\pi}{N},\qquad \kappa(A)\approx\frac{2N}{\pi},
 \]
-the kind of prediction that the asymptotic theory of extreme eigenvalues of banded Toeplitz matrices makes precise \cite{bottcher2005}. We do not prove the sharp constant, but Table~\ref{tab:kappa} confirms it to four digits for $N\ge400$. What we can prove simply is the order of growth.
+and the structure of $A$ turns the suggestion into a proof with explicit constants. It is an instance of the general theory of extreme eigenvalues of Toeplitz matrices whose symbol has zeros of order two \cite{bottcher2005}.
 
 \begin{proposition}\label{prop:cond}
-$\sigma_{\max}(A)\le10$, and
+For $n\ge17$,
 \[
-\frac{1}{\sqrt{0.4}\,N+\sqrt{N/10+1}}\ \le\ \sigma_{\min}(A)\ \le\ \frac{\sin(10\pi/N)}{\cos(\pi/N)}\ <\ \frac{10\pi}{N},
+\sin\frac{\pi}{2(\lceil n/10\rceil+1)}\ \le\ \sigma_{\min}(A)\ \le\ \frac{5\pi}{n+1}\sqrt{1+\frac{46}{n+1}},\qquad \sqrt{100-\frac{330}{n}}\ \le\ \sigma_{\max}(A)\ \le\ 10.
 \]
-where the upper bound requires $10\mid N$ and $N\ge20$. In particular $\kappa(A)$ grows linearly in $N$.
+Consequently $N\sigma_{\min}(A)\to5\pi$, $\sigma_{\max}(A)\to10$ and $\kappa(A)=\frac{2N}{\pi}(1+o(1))$.
 \end{proposition}
 
 \begin{proof}
-Rows of $A$ sum to $10$ and columns to at most $10$, so $\|A\|_2\le(\|A\|_1\|A\|_\infty)^{1/2}\le10$.
+\emph{Largest singular value.} Rows of $A$ sum to $10$ and columns to at most $10$, so $\|A\|_2\le(\|A\|_1\|A\|_\infty)^{1/2}\le10$. For the lower bound take $y=\mathbf 1\in\R^n$: $A^\top\mathbf 1$ has $n-9$ entries equal to $10$ and the entries $1,\dots,9$ at each end, so $\|A^\top\mathbf 1\|^2=100(n-9)+2\sum_{k=1}^9k^2=100n-330$.
 
-For the lower bound, $\sigma_{\min}(A)=1/\|A^+\|$, and $A^+s$ has minimum norm among all solutions, so it suffices to bound one solution. By Proposition~\ref{prop:param}, $\tilde x_i=s_1[\,i\in I_1]+c_i$ is a solution. The first part has norm $\sqrt{N_1}\,|s_1|\le\sqrt{N/10+1}\,\|s\|$. Each $c_i$ is a sum of fewer than $N/10$ differences $s_{l+1}-s_l$, so by Cauchy--Schwarz $c_i^2\le(N/10)\|Ds\|^2\le(N/10)\,4\|s\|^2$, with $D$ the difference operator, and summing over $i$ gives $\|c\|\le\sqrt{0.4}\,N\|s\|$.
+\emph{Lower bound for $\sigma_{\min}$.} $\sigma_{\min}(A)^2=\lambda_{\min}(AA^\top)$, and $AA^\top$ is the $n\times n$ Toeplitz matrix $T_n(f)$ with symbol $f=|a|^2=\sin^2(5\theta)/\sin^2(\theta/2)$. A Toeplitz matrix with nonnegative symbol $h$ is positive semidefinite, since $y^\top T_n(h)y=\frac1{2\pi}\int h(\theta)\,|\sum_jy_je^{ij\theta}|^2\,d\theta$. Because $f\ge g:=\sin^2(5\theta)$, it follows that $T_n(f)\succeq T_n(g)$. Now $g=\tfrac12-\tfrac14e^{10i\theta}-\tfrac14e^{-10i\theta}$, so $T_n(g)$ has $\tfrac12$ on the diagonal and $-\tfrac14$ at offsets $\pm10$ and nothing else. It splits into ten chains of indices $j\equiv r\bmod10$, on each of which it is $\tfrac14\operatorname{tridiag}(-1,2,-1)$ of size $L_r\le\lceil n/10\rceil$, with smallest eigenvalue $\sin^2\big(\pi/(2(L_r+1))\big)$.
 
-For the upper bound, let $C$ be the $N\times N$ circulant matrix of the wrapped sums. Its first $n$ rows are $A$, so $AA^\top$ is the leading $n\times n$ principal submatrix of $CC^\top$. By Cauchy interlacing, $\lambda_{\min}(AA^\top)$ is at most the tenth smallest eigenvalue of $CC^\top$. These eigenvalues are $|a(2\pi k/N)|^2$, $k=0,\dots,N-1$. When $10\mid N$, the grid contains the nine zeros $2\pi r/10$ and the point $\pi+2\pi/N$, so the tenth smallest is at most $|a(\pi+2\pi/N)|^2=\sin^2(10\pi/N)/\cos^2(\pi/N)$.
+\emph{Upper bound for $\sigma_{\min}$.} $\sigma_{\min}(A)=\sigma_{\min}(A^\top)\le\|A^\top y\|/\|y\|$ for every $y\ne0$. Take $y_j=(-1)^j\sin(j\varphi)$ with $\varphi=\pi/(n+1)$, so $\|y\|^2=(n+1)/2$. For $10\le k\le n$ the window is complete and $(A^\top y)_k=\operatorname{Im}(\zeta^{k-9}w)$, with $\zeta=-e^{i\varphi}$ and $w=\sum_{l=0}^9\zeta^l$, $|w|=\sin(5\varphi)/\cos(\varphi/2)\le5\varphi$. Writing $\zeta^mw=(-1)^m|w|e^{i(m\varphi+\psi)}$, these $n-9$ entries contribute
+\[
+|w|^2\sum_{m=1}^{n-9}\sin^2(m\varphi+\psi)\le|w|^2\Big(\frac{n-9}{2}+5\Big)\le25\varphi^2\,\frac{n+1}{2},
+\]
+because $|\sum_{m=1}^{M}\cos(2m\varphi+2\psi)|\le\sin(M\varphi)/\sin\varphi$ and $\sin((n-9)\varphi)=\sin(10\varphi)\le10\sin\varphi$. The other $18$ entries are cut windows at the two ends. They are alternating sums of terms of increasing size (as $9\varphi\le\pi/2$), so the $k$-th one from either end is at most $\sin(k\varphi)\le k\varphi$, and together they contribute at most $2\sum_{k=1}^9k^2\varphi^2=570\varphi^2$. Hence $\sigma_{\min}^2\le25\varphi^2\big(1+45.6/(n+1)\big)$.
 \end{proof}
 
-Numerically the lower bound is about ten times, and the upper bound two times, away from $5\pi/N$, but together they show that the moving-sum matrix is only mildly ill-conditioned, with $\kappa(A)=\Theta(N)$.
+The lower bound is the sharper of the two: comparing $f$ with $\sin^2(5\theta)$ keeps the curvature of $f$ exactly at the decisive zero $\theta=\pi$, where $\sin(\theta/2)=1$, and discards it elsewhere. At $N=1000$ the bounds give $15.55\le N\sigma_{\min}\le16.19$, around the computed $15.7075$ (Table~\ref{tab:kappa}).
 
 \begin{table}[ht]
 \centering
@@ -231,14 +235,14 @@ There are four standard direct routes to $x^\dagger$ for a full-row-rank $A$ \ci
 \item[SVD.] $x=V\Sigma^{-1}U^\top s$. This is the most expensive route, and the right one when $A$ is numerically rank deficient: truncate the small singular values.
 \end{description}
 
-On the moving-sum matrix with $N=1000$ all four give residuals below $10^{-12}$, since $\kappa\approx640$ costs even the normal equations only about six digits. Each takes a few lines:
+Each takes a few lines:
 \lstinputlisting[firstline=16,lastline=23]{fragments/qr_seminormal.py}
-The differences appear only when $\kappa$ is large. Figure~\ref{fig:accuracy} uses random $50\times200$ matrices with prescribed condition numbers up to $10^{12}$, far beyond that of our example. The normal equations follow the $\varepsilon\kappa^2$ line and lose all accuracy near $\kappa\approx10^8$. QR, seminormal equations and SVD follow $\varepsilon\kappa$.
+Figure~\ref{fig:accuracy} compares them. On the moving-sum matrix (left), measured against $A^+s$ computed exactly in rational arithmetic, every method is accurate. QR and the seminormal equations stay below $10^{-14}$, the Kalman smoother within $5\times10^{-13}$, and the banded normal equations reach $7\times10^{-12}$ at $N=10^5$, following $\varepsilon\kappa$ rather than the bound $\varepsilon\kappa^2$. The $O(N)$ formula stays at $3\times10^{-15}$, close to the rounding of the data itself. The differences become dramatic only when $\kappa$ is large. The right panel uses random $50\times200$ matrices with condition numbers up to $10^{12}$: there the normal equations follow $\varepsilon\kappa^2$ and lose all accuracy near $\kappa\approx10^8$, while QR, seminormal equations and SVD follow $\varepsilon\kappa$.
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.75\textwidth]{underdetermined.png}
-\caption{Relative error in the minimum-norm solution against $\kappa(A)$, for random matrices with prescribed singular values; median of five matrices per point; $x_i\sim N(0,1)$, $s=Ax$.}
+\includegraphics[width=\textwidth]{underdetermined.png}
+\caption{Relative error in the minimum-norm solution. Left: the moving-sum matrix for growing $N$, against $A^+s$ computed exactly in rational arithmetic; missing points were too slow or too large for memory. Right: random $50\times200$ matrices with prescribed singular values, median of five matrices per point. In both panels $x_i\sim N(0,1)$ and $s=Ax$.}
 \label{fig:accuracy}
 \end{figure}
 
@@ -252,7 +256,7 @@ the solution nearest the starting point, and to $x^\dagger$ when $x_0=0$. In Bay
 
 \paragraph{Gradient descent.} Gradient descent on $\tfrac12\|Ax-s\|^2$ with step $1/\|A\|^2$ moves along $A^\top(Ax-s)$. Its preference for the minimum-norm solution is the implicit bias of gradient methods in overparametrised least squares \cite{hastie2022}. Its rate is governed by $\kappa(A)^2$.
 
-\paragraph{Krylov methods.} LSQR \cite{paige1982}, LSMR and Craig's method are the numerically sound way to run conjugate gradients on this problem. Their iteration count grows with $\kappa$, and in floating point their attainable accuracy degrades with it too. In Figure~\ref{fig:accuracy}, unpreconditioned LSQR at machine-precision tolerances is accurate up to $\kappa\approx10^6$ and fails beyond.
+\paragraph{Krylov methods.} LSQR \cite{paige1982}, LSMR and Craig's method are the numerically sound way to run conjugate gradients on this problem. Their iteration count grows with $\kappa$, and in floating point their attainable accuracy degrades with it too. In Figure~\ref{fig:accuracy} (right), unpreconditioned LSQR at machine-precision tolerances is accurate up to $\kappa\approx10^6$ and fails beyond.
 
 \paragraph{Kaczmarz.} Kaczmarz's method \cite{kaczmarz1937} projects the iterate onto one equation at a time: for window $j$ it adds $(s_j-\sum_kx_{j+k})/10$ to each of the ten entries. It suits streaming data, but here it is far too slow. For the randomised version, which picks the window at random (uniformly, since all rows have the same norm), Strohmer and Vershynin \cite{strohmer2009} bound the expected squared error after $k$ projections by $(1-\sigma_{\min}(A)^2/\|A\|_F^2)^k$ times the initial one. Here $\sigma_{\min}^2/\|A\|_F^2\approx(5\pi/N)^2/(10N)$, so a sweep of $n$ projections reduces the bound only by a factor $1-2.5\times10^{-5}$ at $N=1000$, and after $10^3$ sweeps the bound on the relative error is still $0.99$. In practice both variants do better than this worst case, since the components along large singular values disappear quickly, but not much better: after $10^3$ sweeps the cyclic and the randomised method both stand at a relative error of $0.12$, and the cyclic one needs $2\times10^5$ sweeps to reach $4\times10^{-6}$.
 
@@ -340,7 +344,7 @@ The error variance of each entry is the average of this density over $[-\pi,\pi]
 using $c_r=5/\sin(\pi r/10)$ and $\sum_{r=1}^{m-1}\sin(\pi r/m)=\cot(\pi/2m)$.
 \end{proof}
 
-The floor is linear in the noise level, not quadratic. This is the same mechanism as the null space: only the nine frequencies at which $a$ vanishes are hard, and the noise decides how wide a band around each of them is lost. For $\tau=0.1$ and $0.01$, \eqref{eq:floor} gives $0.0629\sigma^2$ and $0.00631\sigma^2$, and \eqref{eq:floor-asym} gives $0.0631\sigma^2$ and $0.00631\sigma^2$. The dotted lines in Figure~\ref{fig:example} (right) show the finite problem approaching these values from above; the small excess comes from entries near the two ends, which have fewer sums around them. Equating the floor with $9\sigma^2/N$ shows where the noise takes over:
+The floor is linear in the noise level, not quadratic. This is the same mechanism as the null space: only the nine frequencies at which $a$ vanishes are hard, and the noise decides how wide a band around each of them is lost. For $\tau=0.1$ and $0.01$, \eqref{eq:floor} gives $0.0629\sigma^2$ and $0.00631\sigma^2$, and \eqref{eq:floor-asym} gives $0.0631\sigma^2$ and $0.00631\sigma^2$. For a finite sequence the floor is a lower bound, attained away from the ends. The finite problem embeds in the stationary one: $x_1,\dots,x_N$ and $s_1,\dots,s_n$ have the same joint distribution there, and the finite sums are a subset of all sums. Conditioning on less information cannot reduce the variance, so $\operatorname{Var}(x_i\mid s_1,\dots,s_n)$ is at least the floor for every $i$ and $N$. Conversely, the Wiener filter's transfer function $\sigma^2\bar a/(\sigma^2|a|^2+\tau^2)$ is a ratio of trigonometric polynomials whose denominator is at least $\tau^2$, so its coefficients decay geometrically, like $\rho^{|k|}$ for some $\rho<1$ that depends on $\tau/\sigma$. Applying the filter only to the available sums is an estimator for the finite problem. Its error is the stationary error plus the omitted tail, and the two are uncorrelated because the stationary error is orthogonal to every sum. So its excess over the floor is $O(\rho^{2d})$, where $d$ is the distance from $i$ to the nearer end, and the conditional mean does at least as well. Averaged over all entries, the error is therefore the floor plus $O(1/N)$, which is the approach from above that the dotted lines in Figure~\ref{fig:example} (right) show. As $\tau\to0$, $\rho\to1$ and the approach slows; this is why the curve for $\tau=0.01$ has not yet reached its floor at $N=5000$. Equating the floor with $9\sigma^2/N$ shows where the noise takes over:
 \[
 N^\ast\approx\frac{9\sigma^2}{0.631\,\sigma\tau}\approx14.3\,\frac{\sigma}{\tau},
 \]
@@ -350,7 +354,7 @@ about $140$ for $\tau=0.1$ and $1400$ for $\tau=0.01$, as in the figure. Beyond 
 
 An underdetermined system has a solution set, not a solution, and choosing among its members is a modelling decision. For the window sums of ten values the solution set has a simple form: every solution is fixed by ten class levels that sum to a known value, and the null space consists of the ten-periodic zero-sum patterns. These patterns are exactly what the data cannot reveal.
 
-Under an i.i.d.\ Gaussian prior the right answer is the minimum-norm solution, which is also the conditional mean, and it leaves a total error of $9\sigma^2$ spread evenly, about $9\sigma^2/N$ per entry. Exploiting the structure computes it in $O(N)$ additions, 7\,ms for a million unknowns, and a Kalman smoother computes it online, with variances, and handles noisy sums. Noise, however, removes the $1/N$ decay: the error per entry levels off at about $0.631\,\sigma\tau$, linear in the noise level, once $N$ exceeds about $14\sigma/\tau$. Without the structure, QR or seminormal equations are the safe direct methods for general $A$, and the normal equations fail when $\kappa(A)$ is large. For this matrix, whose condition number grows only linearly, the banded normal equations are nevertheless the best general-purpose choice. Kaczmarz is far too slow, and conjugate gradients become usable once preconditioned by a circulant, though their iteration count still grows with $N$. Posterior samples show what the mean hides. A different prior can change the answer completely: for binary values the same sums determine $x$ exactly.
+Under an i.i.d.\ Gaussian prior the right answer is the minimum-norm solution, which is also the conditional mean, and it leaves a total error of $9\sigma^2$ spread evenly, about $9\sigma^2/N$ per entry. Exploiting the structure computes it in $O(N)$ additions, 7\,ms for a million unknowns, and a Kalman smoother computes it online, with variances, and handles noisy sums. Noise, however, removes the $1/N$ decay: the error per entry levels off at about $0.631\,\sigma\tau$, linear in the noise level, once $N$ exceeds about $14\sigma/\tau$. Without the structure, QR or seminormal equations are the safe direct methods for general $A$, and the normal equations fail when $\kappa(A)$ is large. For this matrix, whose condition number is $(2N/\pi)(1+o(1))$, the banded normal equations are nevertheless the best general-purpose choice. Kaczmarz is far too slow, and conjugate gradients become usable once preconditioned by a circulant, though their iteration count still grows with $N$. Posterior samples show what the mean hides. A different prior can change the answer completely: for binary values the same sums determine $x$ exactly.
 
 \begin{thebibliography}{99}
 \bibitem{bjorck1996} \AA.~Bj\"orck, \emph{Numerical Methods for Least Squares Problems}, SIAM, 1996.
