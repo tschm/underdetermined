@@ -194,17 +194,7 @@ For $n\ge17$,
 Consequently $N\sigma_{\min}(A)\to5\pi$, $\sigma_{\max}(A)\to10$ and $\kappa(A)=\frac{2N}{\pi}(1+o(1))$.
 \end{proposition}
 
-\begin{proof}
-\emph{Largest singular value.} Rows of $A$ sum to $10$ and columns to at most $10$, so $\|A\|_2\le(\|A\|_1\|A\|_\infty)^{1/2}\le10$. For the lower bound take $y=\mathbf 1\in\R^n$: $A^\top\mathbf 1$ has $n-9$ entries equal to $10$ and the entries $1,\dots,9$ at each end, so $\|A^\top\mathbf 1\|^2=100(n-9)+2\sum_{k=1}^9k^2=100n-330$.
-
-\emph{Lower bound for $\sigma_{\min}$.} $\sigma_{\min}(A)^2=\lambda_{\min}(AA^\top)$, and $AA^\top$ is the $n\times n$ Toeplitz matrix $T_n(f)$ with symbol $f=|a|^2=\sin^2(5\theta)/\sin^2(\theta/2)$. A Toeplitz matrix with nonnegative symbol $h$ is positive semidefinite, since $y^\top T_n(h)y=\frac1{2\pi}\int h(\theta)\,|\sum_jy_je^{ij\theta}|^2\,d\theta$. Because $f\ge g:=\sin^2(5\theta)$, it follows that $T_n(f)\succeq T_n(g)$. Now $g=\tfrac12-\tfrac14e^{10i\theta}-\tfrac14e^{-10i\theta}$, so $T_n(g)$ has $\tfrac12$ on the diagonal and $-\tfrac14$ at offsets $\pm10$ and nothing else. It splits into ten chains of indices $j\equiv r\bmod10$, on each of which it is $\tfrac14\operatorname{tridiag}(-1,2,-1)$ of size $L_r\le\lceil n/10\rceil$, with smallest eigenvalue $\sin^2\big(\pi/(2(L_r+1))\big)$.
-
-\emph{Upper bound for $\sigma_{\min}$.} $\sigma_{\min}(A)=\sigma_{\min}(A^\top)\le\|A^\top y\|/\|y\|$ for every $y\ne0$. Take $y_j=(-1)^j\sin(j\varphi)$ with $\varphi=\pi/(n+1)$, so $\|y\|^2=(n+1)/2$. For $10\le k\le n$ the window is complete and $(A^\top y)_k=\operatorname{Im}(\zeta^{k-9}w)$, with $\zeta=-e^{i\varphi}$ and $w=\sum_{l=0}^9\zeta^l$, $|w|=\sin(5\varphi)/\cos(\varphi/2)\le5\varphi$. Writing $\zeta^mw=(-1)^m|w|e^{i(m\varphi+\psi)}$, these $n-9$ entries contribute
-\[
-|w|^2\sum_{m=1}^{n-9}\sin^2(m\varphi+\psi)\le|w|^2\Big(\frac{n-9}{2}+5\Big)\le25\varphi^2\,\frac{n+1}{2},
-\]
-because $|\sum_{m=1}^{M}\cos(2m\varphi+2\psi)|\le\sin(M\varphi)/\sin\varphi$ and $\sin((n-9)\varphi)=\sin(10\varphi)\le10\sin\varphi$. The other $18$ entries are cut windows at the two ends. They are alternating sums of terms of increasing size (as $9\varphi\le\pi/2$), so the $k$-th one from either end is at most $\sin(k\varphi)\le k\varphi$, and together they contribute at most $2\sum_{k=1}^9k^2\varphi^2=570\varphi^2$. Hence $\sigma_{\min}^2\le25\varphi^2\big(1+45.6/(n+1)\big)$.
-\end{proof}
+The proof, in Appendix~\ref{app:proofs}, compares the symbol $|a|^2$ with $\sin^2(5\theta)$, whose Toeplitz matrix splits into ten tridiagonal chains with known eigenvalues, and tests $A^\top$ with an alternating sine vector.
 
 The lower bound is the sharper of the two: comparing $f$ with $\sin^2(5\theta)$ keeps the curvature of $f$ exactly at the decisive zero $\theta=\pi$, where $\sin(\theta/2)=1$, and discards it elsewhere. At $N=1000$ the bounds give $15.55\le N\sigma_{\min}\le16.19$, around the computed $15.7075$ (Table~\ref{tab:kappa}).
 
@@ -265,7 +255,7 @@ the solution nearest the starting point, and to $x^\dagger$ when $x_0=0$. In Bay
 
 \subsection{Cost in practice}
 
-Table~\ref{tab:timings} times the methods on a laptop for $N$ from $10^3$ to $10^6$, with the $O(N)$ formula as reference.
+Table~\ref{tab:timings} times the methods on one laptop for $N$ from $10^3$ to $10^6$, with the $O(N)$ formula as reference.
 
 \begin{table}[ht]
 \centering
@@ -283,7 +273,7 @@ LSQR & 0.11\,s ($1\!\times\!10^{-10}$) & 4.3\,s ($1\!\times\!10^{-9}$) & --- & -
 Dense QR of $A^\top$ & 18\,ms ($4\!\times\!10^{-15}$) & --- & --- & ---\\
 \bottomrule
 \end{tabular}
-\caption{Wall-clock time, best of three runs (one run when over a second), and in brackets the relative difference to the $O(N)$ formula. A dash marks a run skipped as too slow or too large for memory.}
+\caption{Wall-clock time on an Apple M4 Pro (macOS 26.6, Python 3.14, NumPy 2.5, SciPy 1.18), best of three runs (one run when over a second), and in brackets the relative difference to the $O(N)$ formula. A dash marks a run skipped as too slow or too large for memory.}
 \label{tab:timings}
 \end{table}
 
@@ -328,23 +318,26 @@ Let $x_i\sim N(0,\sigma^2)$ and $e_j\sim N(0,\tau^2)$, $i,j\in\mathbb Z$, all in
 \end{equation}
 and as $\tau/\sigma\to0$
 \begin{equation}\label{eq:floor-asym}
-\E\big(x_i-\E[x_i\mid s]\big)^2=\frac{\cot(\pi/20)}{10}\,\sigma\tau\,\big(1+o(1)\big)\approx0.631\,\sigma\tau.
+\E\big(x_i-\E[x_i\mid s]\big)^2=\frac{\cot(\pi/20)}{10}\,\sigma\tau+O\Big(\tau^2\log\frac{\sigma}{\tau}\Big)\approx0.631\,\sigma\tau.
 \end{equation}
 \end{proposition}
 
-\begin{proof}
-$x$ and $s$ are jointly stationary Gaussian sequences, with spectral densities $\sigma^2$ for $x$, $\sigma^2|a|^2+\tau^2$ for $s$, and cross-spectral density $\sigma^2\bar a$. The conditional mean is the Wiener filter, and its error has spectral density
-\[
-\sigma^2-\frac{\sigma^4|a|^2}{\sigma^2|a|^2+\tau^2}=\frac{\sigma^2\lambda}{|a|^2+\lambda}.
-\]
-The error variance of each entry is the average of this density over $[-\pi,\pi]$, which is \eqref{eq:floor}. As $\lambda\to0$ the integrand is $O(\lambda)$ away from the nine zeros of $a$. Near the zero $\theta_r$, $|a|^2=c_r^2u^2(1+O(u))$, and $\int_{\mathbb R}\lambda/(c_r^2u^2+\lambda)\,du=\pi\sqrt\lambda/c_r$. Summing over the zeros,
-\[
-\frac{\sigma^2}{2\pi}\sum_{r=1}^{9}\frac{\pi\sqrt\lambda}{c_r}=\frac{\sigma\tau}{10}\sum_{r=1}^{9}\sin\frac{\pi r}{10}=\frac{\sigma\tau}{10}\cot\frac{\pi}{20},
-\]
-using $c_r=5/\sin(\pi r/10)$ and $\sum_{r=1}^{m-1}\sin(\pi r/m)=\cot(\pi/2m)$.
-\end{proof}
+The conditional mean is the Wiener filter, whose error spectrum gives \eqref{eq:floor}. As $\tau\to0$ the integrand is small except near the nine zeros of $a$, where it is a Lorentzian of width $\sqrt\lambda/c_r$, and summing their areas gives \eqref{eq:floor-asym}. Appendix~\ref{app:proofs} has the details, including the error term.
 
-The floor is linear in the noise level, not quadratic. This is the same mechanism as the null space: only the nine frequencies at which $a$ vanishes are hard, and the noise decides how wide a band around each of them is lost. For $\tau=0.1$ and $0.01$, \eqref{eq:floor} gives $0.0629\sigma^2$ and $0.00631\sigma^2$, and \eqref{eq:floor-asym} gives $0.0631\sigma^2$ and $0.00631\sigma^2$. For a finite sequence the floor is a lower bound, attained away from the ends. The finite problem embeds in the stationary one: $x_1,\dots,x_N$ and $s_1,\dots,s_n$ have the same joint distribution there, and the finite sums are a subset of all sums. Conditioning on less information cannot reduce the variance, so $\operatorname{Var}(x_i\mid s_1,\dots,s_n)$ is at least the floor for every $i$ and $N$. Conversely, the Wiener filter's transfer function $\sigma^2\bar a/(\sigma^2|a|^2+\tau^2)$ is a ratio of trigonometric polynomials whose denominator is at least $\tau^2$, so its coefficients decay geometrically, like $\rho^{|k|}$ for some $\rho<1$ that depends on $\tau/\sigma$. Applying the filter only to the available sums is an estimator for the finite problem. Its error is the stationary error plus the omitted tail, and the two are uncorrelated because the stationary error is orthogonal to every sum. So its excess over the floor is $O(\rho^{2d})$, where $d$ is the distance from $i$ to the nearer end, and the conditional mean does at least as well. Averaged over all entries, the error is therefore the floor plus $O(1/N)$, which is the approach from above that the dotted lines in Figure~\ref{fig:example} (right) show. As $\tau\to0$, $\rho\to1$ and the approach slows; this is why the curve for $\tau=0.01$ has not yet reached its floor at $N=5000$. Equating the floor with $9\sigma^2/N$ shows where the noise takes over:
+The floor is linear in the noise level, not quadratic. This is the same mechanism as the null space: only the nine frequencies at which $a$ vanishes are hard, and the noise decides how wide a band around each of them is lost. For $\tau=0.1$ and $0.01$, \eqref{eq:floor} gives $0.0629\sigma^2$ and $0.00631\sigma^2$, and \eqref{eq:floor-asym} gives $0.0631\sigma^2$ and $0.00631\sigma^2$. For a finite sequence the floor is a lower bound, attained away from the ends at a rate set by the decay of the Wiener filter.
+
+\begin{proposition}\label{prop:finite}
+Let $\lambda=\tau^2/\sigma^2>0$, let $\rho<1$ be the largest modulus of a root inside the unit disk of the polynomial $z^9\big(a(z)a(1/z)+\lambda\big)$, and let $d_i$ be the distance from $i$ to the nearer end of $\{1,\dots,N\}$. Then for every $\rho'\in(\rho,1)$ there is a constant $C$, independent of $N$ and $i$, such that
+\[
+\text{floor}\ \le\ \operatorname{Var}(x_i\mid s_1,\dots,s_n)\ \le\ \text{floor}+C\rho'^{\,2d_i},
+\]
+where the floor is \eqref{eq:floor}. As $\tau/\sigma\to0$,
+\[
+\rho=1-\frac{\sin(\pi/10)}{5}\,\frac{\tau}{\sigma}+O\Big(\frac{\tau^2}{\sigma^2}\Big).
+\]
+\end{proposition}
+
+The lower bound holds because the finite sums are a subset of all sums, and conditioning on less information cannot reduce the variance. The upper bound comes from applying the stationary filter to the available sums only. The proof is in Appendix~\ref{app:proofs}. The rate is set by the zeros of $a$ with the steepest slope, $c_1=c_9=5/\sin(\pi/10)$, where the filter is narrowest in frequency and therefore widest in space: the boundary effect reaches about $1/(2(1-\rho))\approx8\sigma/\tau$ entries into the sequence. For $\tau=0.1$ the root is $\rho=0.993840$ against the predicted $0.993839$, and the excess over the floor falls from $5.6\times10^{-2}$ at the end to $3.8\times10^{-3}$, $6.3\times10^{-4}$ and $4.4\times10^{-5}$ at $d=100$, $200$ and $400$. Averaged over all entries the error is the floor plus $O(\sigma/(\tau N))$. That is the approach from above that the dotted lines in Figure~\ref{fig:example} (right) show, and it explains why the curve for $\tau=0.01$, whose boundary layer is ten times wider, has not reached its floor at $N=5000$. Equating the floor with $9\sigma^2/N$ shows where the noise takes over:
 \[
 N^\ast\approx\frac{9\sigma^2}{0.631\,\sigma\tau}\approx14.3\,\frac{\sigma}{\tau},
 \]
@@ -377,6 +370,57 @@ Under an i.i.d.\ Gaussian prior the right answer is the minimum-norm solution, w
 
 
 \appendix
+
+\section{Proofs}\label{app:proofs}
+
+\subsection*{Proof of Proposition~\ref{prop:cond}}
+\emph{Largest singular value.} Rows of $A$ sum to $10$ and columns to at most $10$, so $\|A\|_2\le10$ because $\|A\|_2^2\le\|A\|_1\|A\|_\infty$. For the lower bound take $y=\mathbf 1\in\R^n$: $A^\top\mathbf 1$ has $n-9$ entries equal to $10$ and the entries $1,\dots,9$ at each end, so
+\[
+\|A^\top\mathbf 1\|^2=100(n-9)+2\sum_{k=1}^9k^2=100n-330.
+\]
+
+
+\emph{Lower bound for $\sigma_{\min}$.} $\sigma_{\min}(A)^2=\lambda_{\min}(AA^\top)$, and $AA^\top$ is the $n\times n$ Toeplitz matrix $T_n(f)$ with symbol $f=|a|^2=\sin^2(5\theta)/\sin^2(\theta/2)$. A Toeplitz matrix with nonnegative symbol $h$ is positive semidefinite, since $y^\top T_n(h)y=\frac1{2\pi}\int h(\theta)\,|\sum_jy_je^{ij\theta}|^2\,d\theta$. Because $f\ge g:=\sin^2(5\theta)$, it follows that $T_n(f)\succeq T_n(g)$. Now $g=\tfrac12-\tfrac14e^{10i\theta}-\tfrac14e^{-10i\theta}$, so $T_n(g)$ has $\tfrac12$ on the diagonal and $-\tfrac14$ at offsets $\pm10$ and nothing else. It splits into ten chains of indices $j\equiv r\bmod10$, on each of which it is $\tfrac14\operatorname{tridiag}(-1,2,-1)$ of size $L_r\le\lceil n/10\rceil$, with smallest eigenvalue $\sin^2\big(\pi/(2(L_r+1))\big)$.
+
+\emph{Upper bound for $\sigma_{\min}$.} $\sigma_{\min}(A)=\sigma_{\min}(A^\top)\le\|A^\top y\|/\|y\|$ for every $y\ne0$. Take $y_j=(-1)^j\sin(j\varphi)$ with $\varphi=\pi/(n+1)$, so $\|y\|^2=(n+1)/2$. For $10\le k\le n$ the window is complete and $(A^\top y)_k=\operatorname{Im}(\zeta^{k-9}w)$, with $\zeta=-e^{i\varphi}$ and $w=\sum_{l=0}^9\zeta^l$, $|w|=\sin(5\varphi)/\cos(\varphi/2)\le5\varphi$. Writing $\zeta^mw=(-1)^m|w|e^{i(m\varphi+\psi)}$, these $n-9$ entries contribute
+\[
+|w|^2\sum_{m=1}^{n-9}\sin^2(m\varphi+\psi)\le|w|^2\Big(\frac{n-9}{2}+5\Big)\le25\varphi^2\,\frac{n+1}{2},
+\]
+because $|\sum_{m=1}^{M}\cos(2m\varphi+2\psi)|\le\sin(M\varphi)/\sin\varphi$ and $\sin((n-9)\varphi)=\sin(10\varphi)\le10\sin\varphi$. The other $18$ entries are cut windows at the two ends. They are alternating sums of terms of increasing size (as $9\varphi\le\pi/2$), so the $k$-th one from either end is at most $\sin(k\varphi)\le k\varphi$, and together they contribute at most $2\sum_{k=1}^9k^2\varphi^2=570\varphi^2$. Hence $\sigma_{\min}^2\le25\varphi^2\big(1+45.6/(n+1)\big)$.
+
+\subsection*{Proof of Proposition~\ref{prop:floor}}
+$x$ and $s$ are jointly stationary Gaussian sequences, with spectral densities $\sigma^2$ for $x$, $\sigma^2|a|^2+\tau^2$ for $s$, and cross-spectral density $\sigma^2\bar a$. The conditional mean is the Wiener filter, and its error has spectral density
+\[
+\sigma^2-\frac{\sigma^4|a|^2}{\sigma^2|a|^2+\tau^2}=\frac{\sigma^2\lambda}{|a|^2+\lambda}.
+\]
+The error variance of each entry is the average of this density over $[-\pi,\pi]$, which is \eqref{eq:floor}.
+
+For the asymptotics write $f=|a|^2$ and $I(\lambda)=\frac1{2\pi}\int_{-\pi}^{\pi}\lambda/(f+\lambda)\,d\theta$, so that the error is $\sigma^2I(\lambda)$. Split the circle into $U_0=\{|\theta|<\pi/10\}$ and $U_r=\{|\theta-\theta_r|\le\pi/10\}$ around the zeros $\theta_r=\pi r/5$, $r=1,\dots,9$. On $U_0$, $f\ge1/\sin^2(\pi/20)>0$, so $U_0$ contributes $O(\lambda)$. On $U_r$ put $\theta=\theta_r+u$. Since $\sin(5\theta)=\pm\sin(5u)$,
+\[
+f(\theta_r+u)=\frac{\sin^2(5u)}{\sin^2\big((\theta_r+u)/2\big)},
+\]
+a smooth function with a double zero at $u=0$ and $f=c_r^2u^2+O(|u|^3)$, $c_r=5/\sin(\theta_r/2)$. Moreover $f\ge(100/\pi^2)\,u^2$ on $U_r$, because $|\sin5u|\ge(10/\pi)|u|$ for $|5u|\le\pi/2$. Hence, with constants $K,K'$,
+\[
+\Big|\frac{\lambda}{f+\lambda}-\frac{\lambda}{c_r^2u^2+\lambda}\Big|=\frac{\lambda\,|f-c_r^2u^2|}{(f+\lambda)(c_r^2u^2+\lambda)}\le\frac{K\lambda|u|^3}{(u^2+\lambda)^2},
+\qquad
+\int_{-\pi/10}^{\pi/10}\frac{\lambda|u|^3}{(u^2+\lambda)^2}\,du\le K'\lambda\log\frac1\lambda .
+\]
+Finally $\int_{|u|\le\pi/10}\lambda/(c_r^2u^2+\lambda)\,du=\pi\sqrt\lambda/c_r+O(\lambda)$. Summing over $r$,
+\[
+I(\lambda)=\frac{1}{2\pi}\sum_{r=1}^9\frac{\pi\sqrt\lambda}{c_r}+O\Big(\lambda\log\frac1\lambda\Big)=\frac{\sqrt\lambda}{10}\cot\frac{\pi}{20}+O\Big(\lambda\log\frac1\lambda\Big),
+\]
+using $\sum_{r=1}^{m-1}\sin(\pi r/m)=\cot(\pi/2m)$. Multiplying by $\sigma^2$ gives \eqref{eq:floor-asym}.
+
+\subsection*{Proof of Proposition~\ref{prop:finite}}
+\emph{Lower bound.} Extend $x$ and the noise to all of $\mathbb Z$. Then $(x_1,\dots,x_N,s_1,\dots,s_n)$ has the same distribution as in the finite problem, and $s_1,\dots,s_n$ are among the sums of the stationary problem. For Gaussian vectors, conditioning on more variables cannot increase a conditional variance, so $\operatorname{Var}(x_i\mid s_1,\dots,s_n)\ge\operatorname{Var}(x_i\mid s)$, which is the floor.
+
+\emph{Upper bound.} The stationary conditional mean is $\hat x_i=\sum_kh_ks_{i-k}$ with transfer function $H(z)=a(1/z)/\big(a(z)a(1/z)+\lambda\big)$ on $|z|=1$. The denominator is a Laurent polynomial with real symmetric coefficients, so its zeros come in pairs $z,1/z$. By the definition of $\rho$ it has none in the annulus $\rho<|z|<1/\rho$, and $H$ is analytic there. Cauchy's estimates give $|h_k|\le C_1\rho'^{|k|}$ for every $\rho'\in(\rho,1)$. Keep only the terms with $1\le i-k\le n$. The result is an estimator in the finite problem whose error is the stationary error plus the omitted tail $t_i=\sum_{\text{omitted}}h_ks_{i-k}$. The stationary error is orthogonal to every $s_j$, so the two parts are uncorrelated, and
+\[
+\E(x_i-\tilde x_i)^2=\text{floor}+\E\,t_i^2\le\text{floor}+\Big(\sum_{|k|\ge d_i-9}|h_k|\Big)^2(10\sigma^2+\tau^2)\le\text{floor}+C\rho'^{\,2d_i}.
+\]
+The conditional mean is at least as good as this estimator.
+
+\emph{The rate.} For $\lambda=0$ the polynomial has double roots at the nine points $e^{i\theta_r}$ on the unit circle. For small $\lambda>0$ each splits into a pair $e^{i(\theta_r+u)}$ with $c_r^2u^2+\lambda=O(|u|^3)$, i.e.\ $u=\pm i\sqrt\lambda/c_r+O(\lambda)$, of modulus $e^{\mp\sqrt\lambda/c_r+O(\lambda)}$. These are all $18$ roots. The largest modulus inside the disk belongs to the largest slope, $c_1=c_9=5/\sin(\pi/10)$, which gives $\rho=1-\sqrt\lambda\sin(\pi/10)/5+O(\lambda)$.
 
 \section{Code}\label{app:code}
 

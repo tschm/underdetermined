@@ -6,8 +6,10 @@
 
 Methods too slow or too memory-hungry at a given size are skipped and printed as '-'.
 """
+import platform
 import time
 import numpy as np
+import scipy
 from scipy.linalg import qr, solve_triangular, solveh_banded
 from scipy.sparse.linalg import LinearOperator, cg, lsqr
 from mean_by_recursion import moving_sum, conditional_mean
@@ -57,6 +59,8 @@ methods = {
     "dense QR": (qr_dense, 10**3),
 }
 sizes = [10**3, 10**4, 10**5, 10**6]
+print(f"{platform.platform()}, {platform.processor() or platform.machine()}, Python {platform.python_version()}, "
+      f"NumPy {np.__version__}, SciPy {scipy.__version__}")
 print(f"{'method':>18} " + " ".join(f"{'N=1e%d' % np.log10(N):>18}" for N in sizes))
 rng = np.random.default_rng(8)
 data = {}
