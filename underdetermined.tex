@@ -125,6 +125,8 @@ The mean is the unique solution of $Ax=s$ of minimum Euclidean norm.
 $(x,s)$ is jointly Gaussian with $\Cov(x,s)=\sigma^2A^\top$ and $\Cov(s)=\sigma^2AA^\top$. Gaussian conditioning gives $\E[x\mid s]=A^\top(AA^\top)^{-1}s$ and $\Cov(x\mid s)=\sigma^2(I-A^\top(AA^\top)^{-1}A)$, and $A^\top(AA^\top)^{-1}=A^+$ for full row rank. For minimality, write any solution as $x=A^+s+z$ with $z\in\nullsp(A)$. Since $A^+s\in\range(A^\top)\perp\nullsp(A)$, $\|x\|^2=\|A^+s\|^2+\|z\|^2$.
 \end{proof}
 
+The same formula follows without any probability. Minimising $\tfrac12\|x\|^2$ subject to $Ax=s$ with a vector $y\in\R^n$ of Lagrange multipliers gives the stationarity condition $x=A^\top y$, and the constraint then requires $AA^\top y=s$, so $x=A^\top(AA^\top)^{-1}s$. The Lagrangian finds the minimum-norm solution. The prior explains why it is the right one to report, and how far from $x$ it is likely to be.
+
 The scale $\sigma^2$ cancels from the mean, so the estimate does not depend on it. The Gaussian mean is also its mode, so $A^+s$ is the maximum a posteriori estimate, the solution of $\min\|x\|^2$ subject to $Ax=s$. And $I-A^+A$ is the orthogonal projector onto $\nullsp(A)$. The error $x-\E[x\mid s]$ therefore lies in the null space, and $\E\|x-\E[x\mid s]\|^2=\sigma^2(N-n)=9\sigma^2$, whatever $n$.
 
 \paragraph{The conditional mean in class coordinates.} Proposition~\ref{prop:param} turns the problem into one about ten numbers. Write $\bar c_r$ for the mean of $c$ over $I_r$. On the solution set
@@ -219,7 +221,7 @@ $N$ & $\sigma_{\max}$ & $N\sigma_{\min}$ & $\kappa(A)$ & $2N/\pi$\\
 There are four standard direct routes to $x^\dagger$ for a full-row-rank $A$ \cite{golub2013,trefethen1997,bjorck1996}.
 
 \begin{description}
-\item[Normal equations of the second kind.] Solve $AA^\top y=s$ by Cholesky and set $x=A^\top y$. This is cheap, and here banded, at $O(100\,n)$, but $\kappa(AA^\top)=\kappa(A)^2$ and the forward error grows like $\varepsilon\kappa^2$.
+\item[Normal equations of the second kind.] These are the Lagrange conditions of Section~\ref{sec:which}: solve $AA^\top y=s$ by Cholesky and set $x=A^\top y$. This is cheap, and here banded, at $O(100\,n)$, but $\kappa(AA^\top)=\kappa(A)^2$ and the forward error grows like $\varepsilon\kappa^2$.
 \item[QR of $A^\top$.] Factor $A^\top=QR$ with $Q\in\R^{N\times n}$ orthonormal and $R$ upper triangular, solve $R^\top y=s$ and set $x=Qy$. This is backward stable, with forward error of order $\varepsilon\kappa$ \cite{trefethen1997,higham2002,bjorck1996}.
 \item[Seminormal equations.] Keep $R$ but discard $Q$: solve $R^\top Ry=s$ and set $x=A^\top y$. For the minimum-norm problem this is as accurate as the $Q$ method \cite{paige1973,bjorck1996}. It matters for sparse $A$, where $Q$ is dense but $R$ is not.
 \item[SVD.] $x=V\Sigma^{-1}U^\top s$. This is the most expensive route, and the right one when $A$ is numerically rank deficient: truncate the small singular values.
@@ -353,7 +355,7 @@ An underdetermined system has a solution set, not a solution, and picking one is
 
 With an i.i.d.\ Gaussian prior the answer is the minimum-norm solution. Its total error is $9\sigma^2$ whatever $N$, so the error per entry falls like $9\sigma^2/N$. Using the structure, it costs $O(N)$ additions, 7\,ms for a million unknowns, and a Kalman smoother gets the same answer online, with variances, and copes with noisy sums. Noise ends the $1/N$ decay: once $N$ exceeds about $14\sigma/\tau$, the error per entry stays near $0.631\,\sigma\tau$.
 
-Without the structure, the usual advice for general $A$ applies: use QR or the seminormal equations, and avoid the normal equations when $\kappa(A)$ is large. This matrix is an exception. Its condition number grows only like $2N/\pi$, so the banded normal equations are the fastest general-purpose method, and their extra error stays below $10^{-10}$. Kaczmarz is hopeless here. Circulant-preconditioned CG works, but its iteration count keeps growing with $N$.
+Without the structure, the usual advice for general $A$ applies: use QR or the seminormal equations, and avoid the normal equations when $\kappa(A)$ is large. This matrix is an exception. Its condition number grows only like $2N/\pi$, so solving the Lagrange conditions $AA^\top y=s$ with a banded Cholesky factorisation is the fastest general-purpose method, and their extra error stays below $10^{-10}$. Kaczmarz is hopeless here. Circulant-preconditioned CG works, but its iteration count keeps growing with $N$.
 
 The prior matters as much as the solver. Posterior samples show the nine directions the mean hides, and for binary values the same sums determine $x$ exactly.
 
