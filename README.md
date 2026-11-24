@@ -31,7 +31,9 @@ fragments/              one self-contained PEP 723 script per method, listed in 
 pdflatex underdetermined.tex && pdflatex underdetermined.tex
 ```
 
-CI builds the PDF on every push and uploads it as a workflow artifact.
+CI runs every script, builds the PDF on every push, and on pushes to `main` replaces the
+orphan branch [`paper`](../../tree/paper) with a single commit that contains only
+`underdetermined.pdf`.
 
 ## Reproduce
 

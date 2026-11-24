@@ -28,10 +28,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: xu-cheng/latex-action@v3
+      - name: Compile the paper
+        uses: xu-cheng/latex-action@v3
         with:
           root_file: underdetermined.tex
       - uses: actions/upload-artifact@v4
         with:
           name: underdetermined-pdf
           path: underdetermined.pdf
+
+  publish:
+    # Replace the branch `paper` by a single commit that contains only the PDF.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [scripts, paper]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: underdetermined-pdf
+          path: out
+      - name: Push the PDF to the orphan branch `paper`
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q -b paper
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add underdetermined.pdf
+          git commit -q -m "Paper built from ${GITHUB_SHA}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" paper

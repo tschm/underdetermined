@@ -81,6 +81,10 @@ for n in (91, 391, 991, 1991):
     N = n + W - 1
     print(f"   N={N:5d}  sigma_max {sv[0]:.4f}  sigma_min*N {sv[-1] * N:.4f} (5pi = {5 * np.pi:.4f})"
           f"  kappa {sv[0] / sv[-1]:.1f} (2N/pi = {2 * N / np.pi:.1f})")
+    lo = 1 / (np.sqrt(0.4) * N + np.sqrt(N / 10 + 1))
+    up = np.sin(10 * np.pi / N) / np.cos(np.pi / N)
+    assert lo <= sv[-1] <= up and sv[0] <= 10
+    print(f"           Proposition bounds: {lo * N:.3f}/N <= sigma_min <= {up * N:.3f}/N")
 
 
 # 3. accuracy of the methods on random matrices of prescribed condition
@@ -199,6 +203,12 @@ for tau, col in ((0.0, "C0"), (0.01, "C2"), (0.1, "C3")):
         mse.append(np.mean(e))
     ax2.loglog(Ns, mse, "o-", color=col, ms=3, lw=1, label=rf"$\tau={tau:g}$")
 ax2.loglog(Ns, 9 / Ns, "k--", lw=0.8, label=r"$9\sigma^2/N$")
+th = (np.arange(2_000_000) + 0.5) / 2_000_000 * 2 * np.pi - np.pi   # midpoints avoid theta = 0
+a2 = (np.sin(5 * th) / np.sin(th / 2)) ** 2
+for tau, col in ((0.01, "C2"), (0.1, "C3")):
+    floor = np.mean(tau**2 / (a2 + tau**2))                         # stationary limit, sigma = 1
+    ax2.axhline(floor, color=col, ls=":", lw=0.9)
+    print(f"   noise floor tau={tau}: integral {floor:.5f}, 0.631*tau = {np.cos(np.pi / 20) / np.sin(np.pi / 20) / 10 * tau:.5f}")
 ax2.set_xlabel("$N$")
 ax2.set_ylabel(r"mean squared error per entry")
 ax2.set_title(r"Error of $\mathbb{E}[x\mid s]$, noise $\tau$ on the sums")
