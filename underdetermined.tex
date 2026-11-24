@@ -35,7 +35,7 @@
 \maketitle
 
 \begin{abstract}
-A linear system with fewer equations than unknowns has a set of solutions, so solving it means answering two separate questions: which solution to report, and how to compute it. We work through both on one example. Draw $x_1,\dots,x_N$ independently from $N(0,\sigma^2)$ and observe only the $n=N-9$ sums of ten consecutive values. Every solution is fixed by ten numbers that sum to a known value, and the null space consists of ten-periodic patterns with zero sum. The Gaussian prior selects the minimum-norm solution, which is the conditional mean, and leaves each $x_i$ with conditional variance close to $9\sigma^2/N$. That mean costs $O(N)$ additions. A Kalman smoother computes the same mean, with variances, as the sums arrive. General-purpose solvers also work, at a cost that depends on $\kappa(A)$ and on how each one copes with it; we time them up to $N=10^6$. If the sums carry noise of standard deviation $\tau$, the error per entry stops decaying like $1/N$ and levels off at about $0.631\,\sigma\tau$. With a prior on binary values, on the other hand, the sums recover $x$ exactly.
+A linear system with fewer equations than unknowns has a set of solutions, so solving it means answering two separate questions: which solution to report, and how to compute it. We work through both on one example. Draw $x_1,\dots,x_N$ independently from $N(0,\sigma^2)$ and observe only the $n=N-9$ sums of ten consecutive values. Every solution is fixed by ten numbers that sum to a known value, and the null space consists of ten-periodic patterns with zero sum. The Gaussian prior selects the minimum-norm solution, which is the conditional mean, and leaves each $x_i$ with conditional variance close to $9\sigma^2/N$. That mean costs $O(N)$ additions, and a Kalman smoother computes it, with variances, as the sums arrive. We compare general-purpose solvers up to $N=10^6$; the condition number grows like $2N/\pi$. If the sums carry noise of standard deviation $\tau$, the error per entry stops decaying like $1/N$ and levels off at about $0.631\,\sigma\tau$. With a prior on binary values, on the other hand, the sums recover $x$ exactly.
 \end{abstract}
 
 \section{Introduction}
@@ -162,7 +162,7 @@ The sums can also be processed in order, as they arrive. Each sum involves only 
 \xi_{j+1}=F\xi_j+\eta_{j+1}e_{10},\quad \eta_{j+1}\sim N(0,\sigma^2),\qquad s_j=\mathbf 1^\top\xi_j,
 \]
 where $F$ shifts the window by one place. The Kalman filter \cite{kalman1960} updates $\E[\xi_j\mid s_1,\dots,s_j]$ with each new sum:
-\lstinputlisting[firstline=20,lastline=26]{fragments/kalman_smoother.py}
+\lstinputlisting[firstline=23,lastline=29]{fragments/kalman_smoother.py}
 The Rauch--Tung--Striebel smoother \cite{rts1965} then runs backwards and returns $\E[x\mid s]$ and the variances $\operatorname{Var}(x_i\mid s)$, in $O(N)$ operations with $10\times10$ matrices. For $N=1004$ it agrees with \eqref{eq:closed} to $10^{-14}$ and with \eqref{eq:var} to $10^{-15}$. It also costs $O(N)$, but with a much larger constant: at $N=10^5$ it takes $1.7$\,s against under a millisecond for the formula (Table~\ref{tab:timings}). In exchange it gives online estimates, and it carries over to noisy sums by adding the noise variance $\tau^2$ to $\mathbf 1^\top P\mathbf 1$ in the gain.
 
 \section{General-purpose solvers}\label{sec:general}
@@ -193,7 +193,7 @@ Consequently $N\sigma_{\min}(A)\to5\pi$, $\sigma_{\max}(A)\to10$ and $\kappa(A)=
 
 The proof, in Appendix~\ref{app:proofs}, compares the symbol $|a|^2$ with $\sin^2(5\theta)$, whose Toeplitz matrix splits into ten tridiagonal chains with known eigenvalues, and tests $A^\top$ with an alternating sine vector.
 
-The lower bound is the sharper of the two: comparing $f$ with $\sin^2(5\theta)$ keeps the curvature of $f$ exactly at the decisive zero $\theta=\pi$, where $\sin(\theta/2)=1$, and discards it elsewhere. At $N=1000$ the bounds give $15.55\le N\sigma_{\min}\le16.19$, around the computed $15.7075$ (Table~\ref{tab:kappa}).
+The lower bound is the sharper of the two: comparing $|a|^2$ with $\sin^2(5\theta)$ keeps the curvature of $|a|^2$ exactly at the decisive zero $\theta=\pi$, where $\sin(\theta/2)=1$, and discards it elsewhere. At $N=1000$ the bounds give $15.55\le N\sigma_{\min}\le16.19$, around the computed $15.7075$ (Table~\ref{tab:kappa}).
 
 \begin{table}[ht]
 \centering
@@ -245,7 +245,11 @@ the solution nearest the starting point, and to $x^\dagger$ when $x_0=0$. In Bay
 
 \paragraph{Krylov methods.} LSQR \cite{paige1982}, LSMR and Craig's method are the numerically sound way to run conjugate gradients on this problem. Their iteration count grows with $\kappa$, and in floating point their attainable accuracy degrades with it too. In Figure~\ref{fig:accuracy} (right), unpreconditioned LSQR at machine-precision tolerances is accurate up to $\kappa\approx10^6$ and fails beyond.
 
-\paragraph{Kaczmarz.} Kaczmarz's method \cite{kaczmarz1937} projects the iterate onto one equation at a time: for window $j$ it adds $(s_j-\sum_kx_{j+k})/10$ to each of the ten entries. It suits streaming data, but here it is far too slow. For the randomised version, which picks the window at random (uniformly, since all rows have the same norm), Strohmer and Vershynin \cite{strohmer2009} bound the expected squared error after $k$ projections by $(1-\sigma_{\min}(A)^2/\|A\|_F^2)^k$ times the initial one. Here $\sigma_{\min}^2/\|A\|_F^2\approx(5\pi/N)^2/(10N)$, so a sweep of $n$ projections reduces the bound only by a factor $1-2.5\times10^{-5}$ at $N=1000$, and after $10^3$ sweeps the bound on the relative error is still $0.99$. In practice both variants do better than this worst case, since the components along large singular values disappear quickly, but not much better: after $10^3$ sweeps the cyclic and the randomised method both stand at a relative error of $0.12$, and the cyclic one needs $2\times10^5$ sweeps to reach $4\times10^{-6}$.
+\paragraph{Kaczmarz.} Kaczmarz's method \cite{kaczmarz1937} projects the iterate onto one equation at a time: for window $j$ it adds $(s_j-\sum_kx_{j+k})/10$ to each of the ten entries. It suits streaming data, but here it is far too slow.
+
+The randomised version picks the window at random, uniformly since all rows have the same norm. Strohmer and Vershynin \cite{strohmer2009} bound its expected squared error after $k$ projections by $(1-\sigma_{\min}(A)^2/\|A\|_F^2)^k$ times the initial one. Here $\sigma_{\min}^2/\|A\|_F^2\approx(5\pi/N)^2/(10N)$. At $N=1000$ a sweep of $n$ projections therefore shrinks the bound by a factor of only $1-2.5\times10^{-5}$, and after $10^3$ sweeps the bound on the relative error is still $0.99$.
+
+In practice both variants beat this worst case, because the components along large singular values vanish quickly. They do not beat it by much. After $10^3$ sweeps the cyclic and the randomised method both stand at a relative error of $0.12$, and the cyclic one needs $2\times10^5$ sweeps to reach $4\times10^{-6}$.
 
 \paragraph{Circulant preconditioning.} Convolutions are diagonalised by the Fourier transform. If the sums wrapped around, so that the last windows reused $x_1,x_2,\dots$, then $A$ would be an $N\times N$ circulant matrix with eigenvalues $a(2\pi k/N)$. In that case $A^+s$ costs one FFT, a division by $a(2\pi k/N)$ where it is nonzero (zero where it vanishes), and an inverse FFT, in $O(N\log N)$ operations. Our sums do not wrap, but $AA^\top$ is Toeplitz and close to circulant. Conjugate gradients on $AA^\top y=s$ need over four thousand iterations at $N=1000$, because $\kappa(AA^\top)\approx4\times10^5$. Preconditioning with T.~Chan's optimal circulant approximation \cite{chan1988}, applied by FFT, reduces this to 64 iterations at the same accuracy:
 \lstinputlisting[firstline=15,lastline=19]{fragments/pcg_circulant.py}
@@ -298,12 +302,12 @@ For $N=200$ this recovers $x$ exactly, while the Gaussian conditional mean is of
 
 \paragraph{Sparse values.} With a Laplace prior the maximum a posteriori estimate solves $\min\|x\|_1$ subject to $Ax=s$ (basis pursuit), a linear program whose solutions have at most $n$ nonzeros. It is the end point $\lambda\to0$ of the LASSO path \cite{efron2004}.
 
-\paragraph{Unequal variances, correlation, a prior mean.} With $x\sim N(\mu_0,\Sigma)$ the conditional mean is $\mu_0+\Sigma A^\top(A\Sigma A^\top)^{-1}(s-A\mu_0)$, the solution of $\min(x-\mu_0)^\top\Sigma^{-1}(x-\mu_0)$ subject to $Ax=s$. This is an equality-constrained quadratic program, the same structure as minimum-variance portfolio construction with linear constraints.
+\paragraph{Correlated values.} With $x\sim N(\mu_0,\Sigma)$ the conditional mean is $\mu_0+\Sigma A^\top(A\Sigma A^\top)^{-1}(s-A\mu_0)$, the solution of $\min(x-\mu_0)^\top\Sigma^{-1}(x-\mu_0)$ subject to $Ax=s$. The class coordinates no longer help, since $\Sigma$ couples the classes, but the Kalman smoother survives whenever the prior is Markov of order at most ten. For an AR(1) prior, $x_{i+1}=\phi x_i+\eta_i$ with $\operatorname{Var}(x_i)=\sigma^2$, only the last row of the shift $F$ and the innovation variance change: the entering value becomes $\phi x_{j+9}$ plus noise of variance $\sigma^2(1-\phi^2)$. For $\phi=0.8$ and $N=1004$ the smoother matches the dense formula to $5\times10^{-11}$ in the mean and $5\times10^{-13}$ in the variances. The correct prior, however, buys little here. Over 200 draws its error per entry is $3.43\times10^{-3}$, against $3.46\times10^{-3}$ for the i.i.d.\ formula \eqref{eq:closed}. Whatever the prior, the error lives in the ten-periodic null space, and a smooth prior says almost nothing about a pattern that oscillates with period ten.
 
 \subsection{Noisy sums}\label{sec:noisy}
 
 If $s=Ax+e$ with $e\sim N(0,\tau^2I)$, then $\E[x\mid s]=A^\top(AA^\top+\lambda I)^{-1}s$ with $\lambda=\tau^2/\sigma^2$, which is ridge regression, and it tends to $A^+s$ as $\tau\to0$. The banded Cholesky factorisation of $AA^\top+\lambda I$ computes it in $O(N)$, and the Kalman smoother computes it with the noise variance added in the gain:
-\lstinputlisting[firstline=24,lastline=24]{fragments/kalman_smoother.py}
+\lstinputlisting[firstline=27,lastline=27]{fragments/kalman_smoother.py}
 For $N=1000$ and $\tau\in\{0.01,0.1,1\}$ the two agree to $3\times10^{-13}$, and the smoothed variances agree with the diagonal of $\sigma^2(I-A^\top(AA^\top+\lambda I)^{-1}A)$ to $2\times10^{-14}$.
 
 Noise breaks the exact relations of Proposition~\ref{prop:param}, and the accuracy of the noiseless case goes with them. Each difference $s_{j+1}-s_j$ now carries noise of variance $2\tau^2$, and the offsets $c_i$ accumulate it along each class like a random walk. Distant sums therefore say little about a given entry, the information becomes local, and the error per entry stops decaying like $9\sigma^2/N$. Its limit can be computed exactly in the stationary setting, where the sequence and the sums extend over all of $\mathbb Z$.
@@ -435,7 +439,7 @@ Script & Produces or checks\\
 \midrule
 \texttt{underdetermined.py} & Figures~\ref{fig:example} and~\ref{fig:accuracy}, Table~\ref{tab:kappa}, Proposition~\ref{prop:cond}, gradient descent\\
 \texttt{fragments/mean\_by\_recursion.py} & the $O(N)$ formula \eqref{eq:closed} against the pseudoinverse\\
-\texttt{fragments/kalman\_smoother.py} & Kalman/RTS smoother against \eqref{eq:closed} and \eqref{eq:var}\\
+\texttt{fragments/kalman\_smoother.py} & Kalman/RTS smoother against \eqref{eq:closed}, \eqref{eq:var} and an AR(1) prior\\
 \texttt{fragments/qr\_seminormal.py} & QR, seminormal and normal equations\\
 \texttt{fragments/pcg\_circulant.py} & CG with and without the circulant preconditioner\\
 \texttt{fragments/kaczmarz.py} & cyclic and randomised Kaczmarz, with the Strohmer--Vershynin bound\\
