@@ -35,14 +35,14 @@
 \maketitle
 
 \begin{abstract}
-A linear system with fewer equations than unknowns has a set of solutions, so solving it means answering two separate questions: which solution to report, and how to compute it. We work through both on one example. Draw $x_1,\dots,x_N$ independently from $N(0,\sigma^2)$ and observe only the $n=N-9$ sums of ten consecutive values. Every solution is fixed by ten numbers that sum to a known value, and the null space consists of ten-periodic patterns with zero sum. The Gaussian prior selects the minimum-norm solution, which is the conditional mean, and leaves each $x_i$ with conditional variance close to $9\sigma^2/N$. That mean costs $O(N)$ additions. A Kalman smoother computes the same mean, with variances, as the sums arrive. General-purpose solvers work too, at a price that depends on $\kappa(A)$ and on how they handle it; we time them up to $N=10^6$. Noise of standard deviation $\tau$ on the sums changes the picture: the error per entry no longer decays like $1/N$ but levels off at about $0.631\,\sigma\tau$. A prior on binary values instead recovers $x$ exactly.
+A linear system with fewer equations than unknowns has a set of solutions, so solving it means answering two separate questions: which solution to report, and how to compute it. We work through both on one example. Draw $x_1,\dots,x_N$ independently from $N(0,\sigma^2)$ and observe only the $n=N-9$ sums of ten consecutive values. Every solution is fixed by ten numbers that sum to a known value, and the null space consists of ten-periodic patterns with zero sum. The Gaussian prior selects the minimum-norm solution, which is the conditional mean, and leaves each $x_i$ with conditional variance close to $9\sigma^2/N$. That mean costs $O(N)$ additions. A Kalman smoother computes the same mean, with variances, as the sums arrive. General-purpose solvers also work, at a cost that depends on $\kappa(A)$ and on how each one copes with it; we time them up to $N=10^6$. If the sums carry noise of standard deviation $\tau$, the error per entry stops decaying like $1/N$ and levels off at about $0.631\,\sigma\tau$. With a prior on binary values, on the other hand, the sums recover $x$ exactly.
 \end{abstract}
 
 \section{Introduction}
 
 When $A\in\R^{n\times N}$ has more columns than rows and full row rank, $Ax=s$ has a solution for every $s$, and the solutions form an affine space of dimension $N-n$. Choosing one is a modelling decision: it says what we believe about $x$ beyond what the equations say. Computing the chosen solution is a separate, numerical problem, and its difficulty depends on the conditioning and on the structure of $A$.
 
-We follow a single example throughout. Values $x_1,\dots,x_N$ are drawn independently from $N(0,\sigma^2)$, and we observe only their sums over windows of ten consecutive values. Section~\ref{sec:problem} sets up the system and describes $A$. The key fact is that every solution is determined by ten numbers that sum to a known value. Section~\ref{sec:which} shows that the Gaussian prior selects the minimum-norm solution and quantifies what remains unknown. Section~\ref{sec:structure} computes that solution by exploiting the structure of $A$, and Section~\ref{sec:general} compares general-purpose solvers that do not. Section~\ref{sec:beyond} goes beyond the mean: posterior samples, other priors and noisy sums. Every number in the note is produced by a short Python script; the scripts are in the repository described in Appendix~\ref{app:code}, and the text shows only their essential lines.
+We follow a single example throughout. Values $x_1,\dots,x_N$ are drawn independently from $N(0,\sigma^2)$, and we observe only their sums over windows of ten consecutive values. Section~\ref{sec:problem} sets up the system and describes $A$, and shows that every solution is fixed by ten numbers that sum to a known value. Section~\ref{sec:which} shows that the Gaussian prior selects the minimum-norm solution and quantifies what remains unknown. Section~\ref{sec:structure} computes that solution by exploiting the structure of $A$, and Section~\ref{sec:general} compares general-purpose solvers that do not. Section~\ref{sec:beyond} goes beyond the mean: posterior samples, other priors and noisy sums. Every number in the note comes from a short Python script. The scripts are listed in Appendix~\ref{app:code}, and the text quotes only the lines that matter.
 
 \section{The problem and the matrix}\label{sec:problem}
 
@@ -71,12 +71,9 @@ A=\begin{pmatrix}
 \qquad
 A_{jk}=\begin{cases}1,& j\le k\le j+9,\\0,&\text{otherwise.}\end{cases}
 \]
-Each row holds ten consecutive ones and is the row above shifted one place to the right.
+Each row is the row above shifted one place to the right.
 
-\begin{itemize}
-\item \textbf{Shape and rank.} $A$ has $n$ rows and $N=n+9$ columns. Row $j$ is the first to involve $x_{j+9}$, so the rows are linearly independent and $\operatorname{rank}A=n$. Every $s\in\R^n$ is therefore attainable, and the solutions of \eqref{eq:system} form an affine space of dimension nine.
-\item \textbf{Banded Toeplitz.} $A_{jk}$ depends only on $k-j$, and the nonzeros lie on ten diagonals. $A$ is the matrix of the moving-sum (box) filter: $Ax$ is the convolution of $x$ with $(1,\dots,1)$, restricted to windows that fit inside $x$. It has $10n$ nonzeros, and products with $A$ and $A^\top$ cost $O(N)$.
-\end{itemize}
+Row $j$ is the first to involve $x_{j+9}$, so the $n$ rows are linearly independent and $\operatorname{rank}A=n$. Every $s\in\R^n$ can occur, and the solutions of \eqref{eq:system} form an affine space of dimension nine. Since $A_{jk}$ depends only on $k-j$, $A$ is a banded Toeplitz matrix with ten nonzero diagonals. It is the matrix of the moving-sum (box) filter: $Ax$ is the convolution of $x$ with $(1,\dots,1)$, restricted to windows that fit inside $x$. With $10n$ nonzeros, products with $A$ and $A^\top$ cost $O(N)$.
 
 \subsection{The solution set}
 
@@ -107,7 +104,7 @@ The nine degrees of freedom are therefore ten class levels $p_r$ tied by one con
 $\nullsp(A)=\{z:\ z\ \text{is 10-periodic and}\ z_1+\dots+z_{10}=0\}$, a space of dimension nine.
 \end{corollary}
 
-No set of window sums can tell $x$ apart from $x+z$ when $z$ repeats with period ten and its ten values sum to zero. Everything that follows is a consequence of this fact.
+No set of window sums can tell $x$ apart from $x+z$ when $z$ repeats with period ten and its ten values sum to zero. Most of what follows comes back to this.
 
 \section{Which solution? The conditional mean}\label{sec:which}
 
@@ -125,7 +122,7 @@ The mean is the unique solution of $Ax=s$ of minimum Euclidean norm.
 $(x,s)$ is jointly Gaussian with $\Cov(x,s)=\sigma^2A^\top$ and $\Cov(s)=\sigma^2AA^\top$. Gaussian conditioning gives $\E[x\mid s]=A^\top(AA^\top)^{-1}s$ and $\Cov(x\mid s)=\sigma^2(I-A^\top(AA^\top)^{-1}A)$, and $A^\top(AA^\top)^{-1}=A^+$ for full row rank. For minimality, write any solution as $x=A^+s+z$ with $z\in\nullsp(A)$. Since $A^+s\in\range(A^\top)\perp\nullsp(A)$, $\|x\|^2=\|A^+s\|^2+\|z\|^2$.
 \end{proof}
 
-Three consequences follow. First, $\sigma^2$ cancels from the mean, so the estimate does not depend on the scale of $x$. Second, the Gaussian mean is also its mode, so $A^+s$ is the maximum a posteriori estimate, the solution of $\min\|x\|^2$ subject to $Ax=s$. Third, $I-A^+A$ is the orthogonal projector onto $\nullsp(A)$. The error $x-\E[x\mid s]$ therefore lies in the null space, and $\E\|x-\E[x\mid s]\|^2=\sigma^2(N-n)=9\sigma^2$, whatever $n$.
+The scale $\sigma^2$ cancels from the mean, so the estimate does not depend on it. The Gaussian mean is also its mode, so $A^+s$ is the maximum a posteriori estimate, the solution of $\min\|x\|^2$ subject to $Ax=s$. And $I-A^+A$ is the orthogonal projector onto $\nullsp(A)$. The error $x-\E[x\mid s]$ therefore lies in the null space, and $\E\|x-\E[x\mid s]\|^2=\sigma^2(N-n)=9\sigma^2$, whatever $n$.
 
 \paragraph{The conditional mean in class coordinates.} Proposition~\ref{prop:param} turns the problem into one about ten numbers. Write $\bar c_r$ for the mean of $c$ over $I_r$. On the solution set
 \[
@@ -139,7 +136,7 @@ Each class level is first set so that the class averages to zero, and then all t
 \begin{equation}\label{eq:var}
 \operatorname{Var}(x_i\mid s)=\sigma^2\Big(\frac1{N_r}-\frac{1/N_r^2}{\sum_{q=1}^{10}1/N_q}\Big).
 \end{equation}
-When $10\mid N$ every class has $N_r=N/10$ and every entry has $\operatorname{Var}(x_i\mid s)=9\sigma^2/N$. Otherwise the classes differ in size by one and the variances stay close to $9\sigma^2/N$. The total error $9\sigma^2$ is spread over all $N$ entries, so each $x_i$ is recovered to a standard deviation of about $3\sigma/\sqrt N$ although the system is underdetermined. The errors are perfectly correlated within a class: the error vector is one ten-periodic pattern.
+When $10\mid N$ every class has $N_r=N/10$ and every entry has $\operatorname{Var}(x_i\mid s)=9\sigma^2/N$. Otherwise the classes differ in size by one and the variances stay close to $9\sigma^2/N$. The total error $9\sigma^2$ is spread over all $N$ entries, so each $x_i$ is recovered to a standard deviation of about $3\sigma/\sqrt N$. For a system that is short of nine equations, that is a lot of information. The errors are perfectly correlated within a class: the error vector is one ten-periodic pattern.
 
 Figure~\ref{fig:example} shows this for $N=100$. The conditional mean tracks the true values closely, the $\pm2$ standard deviation band has the same width at every position within a class, and posterior samples differ from the mean by a pattern that repeats every ten entries. The right panel confirms the $9\sigma^2/N$ decay of the error per entry over two decades of $N$; the noisy curves are discussed in Section~\ref{sec:noisy}.
 
@@ -227,7 +224,7 @@ There are four standard direct routes to $x^\dagger$ for a full-row-rank $A$ \ci
 
 Each takes a few lines:
 \lstinputlisting[firstline=16,lastline=23]{fragments/qr_seminormal.py}
-Figure~\ref{fig:accuracy} compares them. On the moving-sum matrix (left), measured against $A^+s$ computed exactly in rational arithmetic, every method is accurate. QR and the seminormal equations stay below $10^{-14}$, the Kalman smoother within $5\times10^{-13}$, and the banded normal equations reach $7\times10^{-12}$ at $N=10^5$, following $\varepsilon\kappa$ rather than the bound $\varepsilon\kappa^2$. The $O(N)$ formula stays at $3\times10^{-15}$, close to the rounding of the data itself. The differences become dramatic only when $\kappa$ is large. The right panel uses random $50\times200$ matrices with condition numbers up to $10^{12}$: there the normal equations follow $\varepsilon\kappa^2$ and lose all accuracy near $\kappa\approx10^8$, while QR, seminormal equations and SVD follow $\varepsilon\kappa$.
+Figure~\ref{fig:accuracy} compares them. On the moving-sum matrix (left), measured against $A^+s$ computed exactly in rational arithmetic, every method is accurate. QR and the seminormal equations stay below $10^{-14}$, the Kalman smoother within $5\times10^{-13}$, and the banded normal equations reach $7\times10^{-12}$ at $N=10^5$, following $\varepsilon\kappa$ rather than the bound $\varepsilon\kappa^2$. The $O(N)$ formula stays at $3\times10^{-15}$, close to the rounding of the data itself. On this matrix the choice barely matters. It does matter when $\kappa$ is large. The right panel uses random $50\times200$ matrices with condition numbers up to $10^{12}$: there the normal equations follow $\varepsilon\kappa^2$ and lose all accuracy near $\kappa\approx10^8$, while QR, seminormal equations and SVD follow $\varepsilon\kappa$.
 
 \begin{figure}[ht]
 \centering
@@ -309,7 +306,7 @@ If $s=Ax+e$ with $e\sim N(0,\tau^2I)$, then $\E[x\mid s]=A^\top(AA^\top+\lambda 
 \lstinputlisting[firstline=24,lastline=24]{fragments/kalman_smoother.py}
 For $N=1000$ and $\tau\in\{0.01,0.1,1\}$ the two agree to $3\times10^{-13}$, and the smoothed variances agree with the diagonal of $\sigma^2(I-A^\top(AA^\top+\lambda I)^{-1}A)$ to $2\times10^{-14}$.
 
-The exact relations of Proposition~\ref{prop:param} are lost, and with them the remarkable accuracy of the noiseless case. Each difference $s_{j+1}-s_j$ now carries noise of variance $2\tau^2$, and the offsets $c_i$ accumulate it along each class like a random walk. Distant sums therefore say little about a given entry, the information becomes local, and the error per entry stops decaying like $9\sigma^2/N$. Its limit can be computed exactly in the stationary setting, where the sequence and the sums extend over all of $\mathbb Z$.
+Noise breaks the exact relations of Proposition~\ref{prop:param}, and the accuracy of the noiseless case goes with them. Each difference $s_{j+1}-s_j$ now carries noise of variance $2\tau^2$, and the offsets $c_i$ accumulate it along each class like a random walk. Distant sums therefore say little about a given entry, the information becomes local, and the error per entry stops decaying like $9\sigma^2/N$. Its limit can be computed exactly in the stationary setting, where the sequence and the sums extend over all of $\mathbb Z$.
 
 \begin{proposition}\label{prop:floor}
 Let $x_i\sim N(0,\sigma^2)$ and $e_j\sim N(0,\tau^2)$, $i,j\in\mathbb Z$, all independent, and $s_j=\sum_{k=0}^9x_{j+k}+e_j$. Then for every $i$
@@ -324,7 +321,7 @@ and as $\tau/\sigma\to0$
 
 The conditional mean is the Wiener filter, whose error spectrum gives \eqref{eq:floor}. As $\tau\to0$ the integrand is small except near the nine zeros of $a$, where it is a Lorentzian of width $\sqrt\lambda/c_r$, and summing their areas gives \eqref{eq:floor-asym}. Appendix~\ref{app:proofs} has the details, including the error term.
 
-The floor is linear in the noise level, not quadratic. This is the same mechanism as the null space: only the nine frequencies at which $a$ vanishes are hard, and the noise decides how wide a band around each of them is lost. For $\tau=0.1$ and $0.01$, \eqref{eq:floor} gives $0.0629\sigma^2$ and $0.00631\sigma^2$, and \eqref{eq:floor-asym} gives $0.0631\sigma^2$ and $0.00631\sigma^2$. For a finite sequence the floor is a lower bound, attained away from the ends at a rate set by the decay of the Wiener filter.
+At first sight it is odd that the floor is linear in the noise level rather than quadratic. The null space explains it: only the nine frequencies at which $a$ vanishes are hard, and the noise decides how wide a band around each of them is lost. For $\tau=0.1$ and $0.01$, \eqref{eq:floor} gives $0.0629\sigma^2$ and $0.00631\sigma^2$, and \eqref{eq:floor-asym} gives $0.0631\sigma^2$ and $0.00631\sigma^2$. For a finite sequence the floor is a lower bound, attained away from the ends at a rate set by the decay of the Wiener filter.
 
 \begin{proposition}\label{prop:finite}
 Let $\lambda=\tau^2/\sigma^2>0$, let $\rho<1$ be the largest modulus of a root inside the unit disk of the polynomial $z^9\big(a(z)a(1/z)+\lambda\big)$, and let $d_i$ be the distance from $i$ to the nearer end of $\{1,\dots,N\}$. Then for every $\rho'\in(\rho,1)$ there is a constant $C$, independent of $N$ and $i$, such that
@@ -341,13 +338,17 @@ The lower bound holds because the finite sums are a subset of all sums, and cond
 \[
 N^\ast\approx\frac{9\sigma^2}{0.631\,\sigma\tau}\approx14.3\,\frac{\sigma}{\tau},
 \]
-about $140$ for $\tau=0.1$ and $1400$ for $\tau=0.01$, as in the figure. Beyond $N^\ast$ more data no longer helps.
+about $140$ for $\tau=0.1$ and $1400$ for $\tau=0.01$, as in the figure. Past $N^\ast$, more sums barely help.
 
 \section{Conclusion}
 
-An underdetermined system has a solution set, not a solution, and choosing among its members is a modelling decision. For the window sums of ten values the solution set has a simple form: every solution is fixed by ten class levels that sum to a known value, and the null space consists of the ten-periodic zero-sum patterns. These patterns are exactly what the data cannot reveal.
+An underdetermined system has a solution set, not a solution, and picking one is a statement about the prior. For window sums of ten values the set is easy to describe: ten class levels with a known sum, plus a null space of ten-periodic zero-sum patterns that no number of sums can reveal.
 
-Under an i.i.d.\ Gaussian prior the right answer is the minimum-norm solution, which is also the conditional mean, and it leaves a total error of $9\sigma^2$ spread evenly, about $9\sigma^2/N$ per entry. Exploiting the structure computes it in $O(N)$ additions, 7\,ms for a million unknowns, and a Kalman smoother computes it online, with variances, and handles noisy sums. Noise, however, removes the $1/N$ decay: the error per entry levels off at about $0.631\,\sigma\tau$, linear in the noise level, once $N$ exceeds about $14\sigma/\tau$. Without the structure, QR or seminormal equations are the safe direct methods for general $A$, and the normal equations fail when $\kappa(A)$ is large. For this matrix, whose condition number is $(2N/\pi)(1+o(1))$, the banded normal equations are nevertheless the best general-purpose choice. Kaczmarz is far too slow, and conjugate gradients become usable once preconditioned by a circulant, though their iteration count still grows with $N$. Posterior samples show what the mean hides. A different prior can change the answer completely: for binary values the same sums determine $x$ exactly.
+With an i.i.d.\ Gaussian prior the answer is the minimum-norm solution. Its total error is $9\sigma^2$ whatever $N$, so the error per entry falls like $9\sigma^2/N$. Using the structure, it costs $O(N)$ additions, 7\,ms for a million unknowns, and a Kalman smoother gets the same answer online, with variances, and copes with noisy sums. Noise ends the $1/N$ decay: once $N$ exceeds about $14\sigma/\tau$, the error per entry stays near $0.631\,\sigma\tau$.
+
+Without the structure, the usual advice for general $A$ applies: use QR or the seminormal equations, and avoid the normal equations when $\kappa(A)$ is large. This matrix is an exception. Its condition number grows only like $2N/\pi$, so the banded normal equations are the fastest general-purpose method, and their extra error stays below $10^{-10}$. Kaczmarz is hopeless here. Circulant-preconditioned CG works, but its iteration count keeps growing with $N$.
+
+The prior matters as much as the solver. Posterior samples show the nine directions the mean hides, and for binary values the same sums determine $x$ exactly.
 
 \begin{thebibliography}{99}
 \bibitem{bjorck1996} \AA.~Bj\"orck, \emph{Numerical Methods for Least Squares Problems}, SIAM, 1996.
