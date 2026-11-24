@@ -1,0 +1,355 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
+  keywordstyle=\color{blue!60!black},commentstyle=\color{green!40!black},stringstyle=\color{red!50!black},
+  frame=single,rulecolor=\color{black!25},framesep=4pt,xleftmargin=6pt,xrightmargin=6pt,
+  breaklines=true,showstringspaces=false,upquote=true,literate={-}{-}1 {~}{{\raisebox{0.5ex}{\texttildelow}}}1}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}[proposition]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\range}{\operatorname{range}}
+\newcommand{\nullsp}{\operatorname{null}}
+
+\title{Solving Underdetermined Linear Systems}
+\author{Thomas Schmelzer}
+\date{November 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+A linear system with fewer equations than unknowns has a set of solutions, so solving it means answering two separate questions: which solution to report, and how to compute it. We work through both on one example. Draw $x_1,\dots,x_N$ independently from $N(0,\sigma^2)$ and observe only the $n=N-9$ sums of ten consecutive values. Every solution is fixed by ten numbers that sum to a known value, and the null space consists of ten-periodic patterns with zero sum. The Gaussian prior selects the minimum-norm solution, which is the conditional mean, and leaves each $x_i$ with conditional variance close to $9\sigma^2/N$. That mean costs $O(N)$ additions. A Kalman smoother computes the same mean, with variances, as the sums arrive. General-purpose solvers work too, at a price that depends on $\kappa(A)$ and on how they handle it; we time them up to $N=10^6$. Noise on the sums changes the picture: the error per entry no longer decays like $1/N$ but levels off. A prior on binary values instead recovers $x$ exactly.
+\end{abstract}
+
+\section{Introduction}
+
+When $A\in\R^{n\times N}$ has more columns than rows and full row rank, $Ax=s$ has a solution for every $s$, and the solutions form an affine space of dimension $N-n$. Choosing one is a modelling decision: it says what we believe about $x$ beyond what the equations say. Computing the chosen solution is a separate, numerical problem, and its difficulty depends on the conditioning and on the structure of $A$.
+
+We follow a single example throughout. Values $x_1,\dots,x_N$ are drawn independently from $N(0,\sigma^2)$, and we observe only their sums over windows of ten consecutive values. Section~\ref{sec:problem} sets up the system and describes $A$. The key fact is that every solution is determined by ten numbers that sum to a known value. Section~\ref{sec:which} shows that the Gaussian prior selects the minimum-norm solution and quantifies what remains unknown. Section~\ref{sec:structure} computes that solution by exploiting the structure of $A$, and Section~\ref{sec:general} compares general-purpose solvers that do not. Section~\ref{sec:beyond} goes beyond the mean: posterior samples, other priors and noisy sums. Every number in the note is produced by a short Python script; the scripts are listed in Appendix~\ref{app:code}, and the text shows only their essential lines.
+
+\section{The problem and the matrix}\label{sec:problem}
+
+\subsection{\texorpdfstring{The equation $Ax=s$}{The equation Ax=s}}
+
+Let $N=n+9$ and draw
+\[
+x_1,\dots,x_N\ \stackrel{\text{i.i.d.}}{\sim}\ N(0,\sigma^2).
+\]
+We do not see $x$. We see the $n$ window sums
+\begin{equation}\label{eq:sums}
+s_j=x_j+x_{j+1}+\dots+x_{j+9}=\sum_{k=0}^{9}x_{j+k},\qquad j=1,\dots,n,
+\end{equation}
+and want to recover $x$ from $s=(s_1,\dots,s_n)^\top$. Each sum is linear in $x$, so the observations form the system
+\begin{equation}\label{eq:system}
+Ax=s,\qquad A\in\R^{n\times N},\quad x\in\R^N,\quad s\in\R^n,
+\end{equation}
+where row $j$ of $A$ has ones in columns $j,\dots,j+9$ and zeros elsewhere:
+\[
+A=\begin{pmatrix}
+1&1&\cdots&1&0&0&\cdots&0\\
+0&1&1&\cdots&1&0&\cdots&0\\
+\vdots&&\ddots&&&\ddots&&\vdots\\
+0&\cdots&0&0&1&1&\cdots&1
+\end{pmatrix},
+\qquad
+A_{jk}=\begin{cases}1,& j\le k\le j+9,\\0,&\text{otherwise.}\end{cases}
+\]
+Each row holds ten consecutive ones and is the row above shifted one place to the right.
+
+\begin{itemize}
+\item \textbf{Shape and rank.} $A$ has $n$ rows and $N=n+9$ columns. Row $j$ is the first to involve $x_{j+9}$, so the rows are linearly independent and $\operatorname{rank}A=n$. Every $s\in\R^n$ is therefore attainable, and the solutions of \eqref{eq:system} form an affine space of dimension nine.
+\item \textbf{Banded Toeplitz.} $A_{jk}$ depends only on $k-j$, and the nonzeros lie on ten diagonals. $A$ is the matrix of the moving-sum (box) filter: $Ax$ is the convolution of $x$ with $(1,\dots,1)$, restricted to windows that fit inside $x$. It has $10n$ nonzeros, and products with $A$ and $A^\top$ cost $O(N)$.
+\end{itemize}
+
+\subsection{The solution set}
+
+Subtracting consecutive sums leaves only the value that leaves the window and the one that enters it:
+\begin{equation}\label{eq:diff}
+s_{j+1}-s_j=x_{j+10}-x_j,\qquad j=1,\dots,n-1.
+\end{equation}
+So each $x_i$ is tied to $x_{i-10}$, $x_{i-20},\dots$ by known increments. To make this precise, write $r(i)\in\{1,\dots,10\}$ for the residue of $i$ modulo ten, $I_r=\{i\le N:\ r(i)=r\}$ for the ten residue classes, and $N_r=|I_r|$. Define offsets $c\in\R^N$ by
+\[
+c_i=0\quad(i\le10),\qquad c_{i+10}=c_i+s_{i+1}-s_i\quad(i=1,\dots,n-1).
+\]
+They depend only on the data and are ten running sums of the differences of $s$, one per residue class.
+
+\begin{proposition}\label{prop:param}
+$Ax=s$ if and only if there is $p\in\R^{10}$ with
+\[
+x_i=p_{r(i)}+c_i\quad(i=1,\dots,N)\qquad\text{and}\qquad p_1+\dots+p_{10}=s_1.
+\]
+\end{proposition}
+
+\begin{proof}
+If $Ax=s$, set $p_r=x_r$. Then $x_i=p_{r(i)}+c_i$ by \eqref{eq:diff} and induction on $i$, and $\sum_rp_r=x_1+\dots+x_{10}=s_1$. Conversely, a window $\{j,\dots,j+9\}$ contains exactly one index from each class, so $(Ax)_j=\sum_rp_r+\sum_{k=0}^9c_{j+k}$. The second sum is $0$ for $j=1$, and moving from window $j$ to $j+1$ replaces $c_j$ by $c_{j+10}=c_j+s_{j+1}-s_j$. Hence $\sum_{k}c_{j+k}=s_j-s_1$ and $(Ax)_j=s_j$.
+\end{proof}
+
+The nine degrees of freedom are therefore ten class levels $p_r$ tied by one constraint. Setting $s=0$ gives the null space.
+
+\begin{corollary}\label{cor:null}
+$\nullsp(A)=\{z:\ z\ \text{is 10-periodic and}\ z_1+\dots+z_{10}=0\}$, a space of dimension nine.
+\end{corollary}
+
+No set of window sums can tell $x$ apart from $x+z$ when $z$ repeats with period ten and its ten values sum to zero. Everything that follows is a consequence of this fact.
+
+\section{Which solution? The conditional mean}\label{sec:which}
+
+The prior on $x$ chooses among the solutions. For a Gaussian prior the choice has a classical closed form, valid for any $A$ of full row rank.
+
+\begin{proposition}\label{prop:posterior}
+Let $x\sim N(0,\sigma^2 I_N)$ and $s=Ax$ with $A$ of full row rank. Then $x\mid s$ is Gaussian with
+\[
+\E[x\mid s]=A^\top(AA^\top)^{-1}s=A^+s,\qquad \Cov(x\mid s)=\sigma^2\,(I-A^+A).
+\]
+The mean is the unique solution of $Ax=s$ of minimum Euclidean norm.
+\end{proposition}
+
+\begin{proof}
+$(x,s)$ is jointly Gaussian with $\Cov(x,s)=\sigma^2A^\top$ and $\Cov(s)=\sigma^2AA^\top$. Gaussian conditioning gives $\E[x\mid s]=A^\top(AA^\top)^{-1}s$ and $\Cov(x\mid s)=\sigma^2(I-A^\top(AA^\top)^{-1}A)$, and $A^\top(AA^\top)^{-1}=A^+$ for full row rank. For minimality, write any solution as $x=A^+s+z$ with $z\in\nullsp(A)$. Since $A^+s\in\range(A^\top)\perp\nullsp(A)$, $\|x\|^2=\|A^+s\|^2+\|z\|^2$.
+\end{proof}
+
+Three consequences follow. First, $\sigma^2$ cancels from the mean, so the estimate does not depend on the scale of $x$. Second, the Gaussian mean is also its mode, so $A^+s$ is the maximum a posteriori estimate, the solution of $\min\|x\|^2$ subject to $Ax=s$. Third, $I-A^+A$ is the orthogonal projector onto $\nullsp(A)$. The error $x-\E[x\mid s]$ therefore lies in the null space, and $\E\|x-\E[x\mid s]\|^2=\sigma^2(N-n)=9\sigma^2$, whatever $n$.
+
+\paragraph{The conditional mean in class coordinates.} Proposition~\ref{prop:param} turns the problem into one about ten numbers. Write $\bar c_r$ for the mean of $c$ over $I_r$. On the solution set
+\[
+\|x\|^2=\sum_{r=1}^{10}\sum_{i\in I_r}(p_r+c_i)^2=\sum_{r=1}^{10}N_r\,(p_r+\bar c_r)^2+\text{const},
+\]
+and the conditional density of $x$ given $s$ is the prior density restricted to the solution set. So $p\mid s$ is Gaussian with precision $D/\sigma^2$, $D=\operatorname{diag}(N_1,\dots,N_{10})$, centred at $-\bar c$ and conditioned on $\mathbf 1^\top p=s_1$. Its mean minimises $\sum_rN_r(p_r+\bar c_r)^2$ subject to $\sum_rp_r=s_1$:
+\begin{equation}\label{eq:closed}
+p_r=\frac{\mu}{N_r}-\bar c_r,\qquad \mu=\frac{s_1+\sum_{q}\bar c_q}{\sum_q1/N_q},\qquad \E[x\mid s]_i=p_{r(i)}+c_i.
+\end{equation}
+Each class level is first set so that the class averages to zero, and then all ten are shifted, in proportion to $1/N_r$, so that the first window sums to $s_1$. The covariance of $p$ is $\sigma^2\big(D^{-1}-D^{-1}\mathbf 1\mathbf 1^\top D^{-1}/\mathbf 1^\top D^{-1}\mathbf 1\big)$, so for $i\in I_r$
+\begin{equation}\label{eq:var}
+\operatorname{Var}(x_i\mid s)=\sigma^2\Big(\frac1{N_r}-\frac{1/N_r^2}{\sum_{q=1}^{10}1/N_q}\Big).
+\end{equation}
+When $10\mid N$ every class has $N_r=N/10$ and every entry has $\operatorname{Var}(x_i\mid s)=9\sigma^2/N$. Otherwise the classes differ in size by one and the variances stay close to $9\sigma^2/N$. The total error $9\sigma^2$ is spread over all $N$ entries, so each $x_i$ is recovered to a standard deviation of about $3\sigma/\sqrt N$ although the system is underdetermined. The errors are perfectly correlated within a class: the error vector is one ten-periodic pattern.
+
+Figure~\ref{fig:example} shows this for $N=100$. The conditional mean tracks the true values closely, the $\pm2$ standard deviation band has the same width at every position within a class, and posterior samples differ from the mean by a pattern that repeats every ten entries. The right panel confirms the $9\sigma^2/N$ decay of the error per entry over two decades of $N$; the noisy curves are discussed in Section~\ref{sec:noisy}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{example.png}
+\caption{Left: true values, conditional mean $\E[x\mid s]$ with $\pm2$ standard deviation bands from \eqref{eq:var}, and three posterior samples, for $N=100$. Right: mean squared error per entry against $N$, averaged over 100 draws, for exact sums ($\tau=0$) and for sums with noise of standard deviation $\tau$ (Section~\ref{sec:noisy}).}
+\label{fig:example}
+\end{figure}
+
+\section{Exploiting the structure}\label{sec:structure}
+
+\subsection{\texorpdfstring{An $O(N)$ formula}{An O(N) formula}}
+
+Formula \eqref{eq:closed} is already an algorithm: ten cumulative sums give the offsets, ten class means give $\bar c$, and one scalar $\mu$ enforces the first window. It costs $O(N)$ additions, with no factorisation and no iteration:
+\lstinputlisting[firstline=15,lastline=26]{fragments/mean_by_recursion.py}
+For $N=1000$ it agrees with the pseudoinverse to $2\times10^{-14}$, and its residual $\|A\hat x-s\|$ is $3\times10^{-14}$.
+
+\subsection{Kalman filter and smoother}
+
+The sums can also be processed in order, as they arrive. Each sum involves only the ten values in its window, which makes the problem a linear Gaussian state-space model. Take the state $\xi_j=(x_j,\dots,x_{j+9})$. Moving from $\xi_j$ to $\xi_{j+1}$ drops $x_j$ and draws a fresh $x_{j+10}\sim N(0,\sigma^2)$, and the observation is $s_j=\mathbf 1^\top\xi_j$, without noise:
+\[
+\xi_{j+1}=F\xi_j+\eta_{j+1}e_{10},\quad \eta_{j+1}\sim N(0,\sigma^2),\qquad s_j=\mathbf 1^\top\xi_j,
+\]
+where $F$ shifts the window by one place. The Kalman filter \cite{kalman1960} updates $\E[\xi_j\mid s_1,\dots,s_j]$ with each new sum:
+\lstinputlisting[firstline=20,lastline=26]{fragments/kalman_smoother.py}
+The Rauch--Tung--Striebel smoother \cite{rts1965} then runs backwards and returns $\E[x\mid s]$ and the variances $\operatorname{Var}(x_i\mid s)$, in $O(N)$ operations with $10\times10$ matrices. For $N=1004$ it agrees with \eqref{eq:closed} to $10^{-14}$ and with \eqref{eq:var} to $10^{-15}$. It also costs $O(N)$, but with a much larger constant: at $N=10^5$ it takes $1.7$\,s against under a millisecond for the formula (Table~\ref{tab:timings}). In exchange it gives online estimates, and it carries over to noisy sums by adding the noise variance $\tau^2$ to $\mathbf 1^\top P\mathbf 1$ in the gain.
+
+\section{General-purpose solvers}\label{sec:general}
+
+Without the structure, the minimum-norm solution $x^\dagger=A^+s$ is computed by standard dense or iterative methods. Their accuracy and speed depend on the conditioning of $A$, so we begin there.
+
+\subsection{Conditioning}
+
+The Gram matrix $AA^\top\in\R^{n\times n}$ is symmetric Toeplitz \cite{golub2013} with the triangular profile $(AA^\top)_{jk}=\max(0,10-|j-k|)$, the number of entries two windows share. It is banded with half-bandwidth nine.
+
+The symbol of the Toeplitz matrix $A$ is $a(\theta)=\sum_{k=0}^{9}e^{ik\theta}$, with $|a(\theta)|=|\sin 5\theta/\sin(\theta/2)|$. It equals $10$ at $\theta=0$ and vanishes at the nine frequencies $\theta=2\pi r/10$, $r=1,\dots,9$. These are the Fourier modes of the ten-periodic zero-sum patterns, the null space of Corollary~\ref{cor:null} once more. Hence $\sigma_{\max}(A)\to10$. The smallest singular value comes from the zero at $\theta=\pi$, where $|a'|=5$, at distance about $\pi/N$, which suggests
+\[
+\sigma_{\min}(A)\approx\frac{5\pi}{N},\qquad \kappa(A)\approx\frac{2N}{\pi}.
+\]
+This is a heuristic, but it agrees with the computed values to four digits for $N\ge400$ (Table~\ref{tab:kappa}). The moving-sum matrix is therefore only mildly ill-conditioned, with $\kappa$ growing linearly in $N$.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$N$ & $\sigma_{\max}$ & $N\sigma_{\min}$ & $\kappa(A)$ & $2N/\pi$\\
+\midrule
+100 & 9.9555 & 15.6585 & 63.6 & 63.7\\
+400 & 9.9974 & 15.7049 & 254.6 & 254.6\\
+1000 & 9.9996 & 15.7075 & 636.6 & 636.6\\
+2000 & 9.9999 & 15.7078 & 1273.2 & 1273.2\\
+\bottomrule
+\end{tabular}
+\caption{Singular values of the moving-sum matrix; $5\pi=15.7080$.}
+\label{tab:kappa}
+\end{table}
+
+\subsection{Direct methods}
+
+There are four standard direct routes to $x^\dagger$ for a full-row-rank $A$ \cite{golub2013,trefethen1997,bjorck1996}.
+
+\begin{description}
+\item[Normal equations of the second kind.] Solve $AA^\top y=s$ by Cholesky and set $x=A^\top y$. This is cheap, and here banded, at $O(100\,n)$, but $\kappa(AA^\top)=\kappa(A)^2$ and the forward error grows like $\varepsilon\kappa^2$.
+\item[QR of $A^\top$.] Factor $A^\top=QR$ with $Q\in\R^{N\times n}$ orthonormal and $R$ upper triangular, solve $R^\top y=s$ and set $x=Qy$. This is backward stable, with forward error of order $\varepsilon\kappa$ \cite{trefethen1997,higham2002,bjorck1996}.
+\item[Seminormal equations.] Keep $R$ but discard $Q$: solve $R^\top Ry=s$ and set $x=A^\top y$. For the minimum-norm problem this is as accurate as the $Q$ method \cite{paige1973,bjorck1996}. It matters for sparse $A$, where $Q$ is dense but $R$ is not.
+\item[SVD.] $x=V\Sigma^{-1}U^\top s$. This is the most expensive route, and the right one when $A$ is numerically rank deficient: truncate the small singular values.
+\end{description}
+
+On the moving-sum matrix with $N=1000$ all four give residuals below $10^{-12}$, since $\kappa\approx640$ costs even the normal equations only about six digits. Each takes a few lines:
+\lstinputlisting[firstline=16,lastline=23]{fragments/qr_seminormal.py}
+The differences appear only when $\kappa$ is large. Figure~\ref{fig:accuracy} uses random $50\times200$ matrices with prescribed condition numbers up to $10^{12}$, far beyond that of our example. The normal equations follow the $\varepsilon\kappa^2$ line and lose all accuracy near $\kappa\approx10^8$. QR, seminormal equations and SVD follow $\varepsilon\kappa$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\textwidth]{underdetermined.png}
+\caption{Relative error in the minimum-norm solution against $\kappa(A)$, for random matrices with prescribed singular values; median of five matrices per point; $x_i\sim N(0,1)$, $s=Ax$.}
+\label{fig:accuracy}
+\end{figure}
+
+\subsection{Iterative methods}
+
+Iterative methods need only products with $A$ and $A^\top$, which cost $O(N)$ here. All of those below share one property: started at $x_0$, their iterates move only within $x_0+\range(A^\top)$, so the null-space component of $x_0$ never changes. They converge to
+\[
+x_0+A^+(s-Ax_0)=\arg\min\{\|x-x_0\|:\ Ax=s\},
+\]
+the solution nearest the starting point, and to $x^\dagger$ when $x_0=0$. In Bayesian terms, starting at $x_0$ corresponds to the prior $x\sim N(x_0,\sigma^2I)$.
+
+\paragraph{Gradient descent.} Gradient descent on $\tfrac12\|Ax-s\|^2$ with step $1/\|A\|^2$ moves along $A^\top(Ax-s)$. Its preference for the minimum-norm solution is the implicit bias of gradient methods in overparametrised least squares \cite{hastie2022}. Its rate is governed by $\kappa(A)^2$.
+
+\paragraph{Krylov methods.} LSQR \cite{paige1982}, LSMR and Craig's method are the numerically sound way to run conjugate gradients on this problem. Their iteration count grows with $\kappa$, and in floating point their attainable accuracy degrades with it too. In Figure~\ref{fig:accuracy}, unpreconditioned LSQR at machine-precision tolerances is accurate up to $\kappa\approx10^6$ and fails beyond.
+
+\paragraph{Kaczmarz.} Kaczmarz's method \cite{kaczmarz1937} projects the iterate onto one equation at a time: for window $j$ it adds $(s_j-\sum_kx_{j+k})/10$ to each of the ten entries. It suits streaming data, but here it is far too slow. For the randomised version, which picks the window at random (uniformly, since all rows have the same norm), Strohmer and Vershynin \cite{strohmer2009} bound the expected squared error after $k$ projections by $(1-\sigma_{\min}(A)^2/\|A\|_F^2)^k$ times the initial one. Here $\sigma_{\min}^2/\|A\|_F^2\approx(5\pi/N)^2/(10N)$, so a sweep of $n$ projections reduces the bound only by a factor $1-2.5\times10^{-5}$ at $N=1000$, and after $10^3$ sweeps the bound on the relative error is still $0.99$. In practice both variants do better than this worst case, since the components along large singular values disappear quickly, but not much better: after $10^3$ sweeps the cyclic and the randomised method both stand at a relative error of $0.12$, and the cyclic one needs $2\times10^5$ sweeps to reach $4\times10^{-6}$.
+
+\paragraph{Circulant preconditioning.} Convolutions are diagonalised by the Fourier transform. If the sums wrapped around, so that the last windows reused $x_1,x_2,\dots$, then $A$ would be an $N\times N$ circulant matrix with eigenvalues $a(2\pi k/N)$. In that case $A^+s$ costs one FFT, a division by $a(2\pi k/N)$ where it is nonzero (zero where it vanishes), and an inverse FFT, in $O(N\log N)$ operations. Our sums do not wrap, but $AA^\top$ is Toeplitz and close to circulant. Conjugate gradients on $AA^\top y=s$ need over four thousand iterations at $N=1000$, because $\kappa(AA^\top)\approx4\times10^5$. Preconditioning with T.~Chan's optimal circulant approximation \cite{chan1988}, applied by FFT, reduces this to 64 iterations at the same accuracy:
+\lstinputlisting[firstline=15,lastline=19]{fragments/pcg_circulant.py}
+
+\subsection{Cost in practice}
+
+Table~\ref{tab:timings} times the methods on a laptop for $N$ from $10^3$ to $10^6$, with the $O(N)$ formula as reference.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Method & $N=10^3$ & $N=10^4$ & $N=10^5$ & $N=10^6$\\
+\midrule
+$O(N)$ formula & 0.02\,ms & 0.08\,ms & 0.9\,ms & 7\,ms\\
+Banded normal equations & 0.08\,ms ($8\!\times\!10^{-14}$) & 0.5\,ms ($5\!\times\!10^{-13}$) & 5\,ms ($2\!\times\!10^{-11}$) & 50\,ms ($6\!\times\!10^{-11}$)\\
+Kalman smoother & 16\,ms ($4\!\times\!10^{-15}$) & 0.17\,s ($2\!\times\!10^{-14}$) & 1.7\,s ($8\!\times\!10^{-13}$) & ---\\
+PCG, circulant & 6\,ms ($3\!\times\!10^{-12}$) & 85\,ms ($1\!\times\!10^{-11}$) & 2.8\,s ($7\!\times\!10^{-12}$) & 164\,s ($6\!\times\!10^{-11}$)\\
+\quad iterations & 61 & 120 & 351 & 627\\
+LSQR & 0.11\,s ($1\!\times\!10^{-10}$) & 4.3\,s ($1\!\times\!10^{-9}$) & --- & ---\\
+Dense QR of $A^\top$ & 18\,ms ($4\!\times\!10^{-15}$) & --- & --- & ---\\
+\bottomrule
+\end{tabular}
+\caption{Wall-clock time, best of three runs (one run when over a second), and in brackets the relative difference to the $O(N)$ formula. A dash marks a run skipped as too slow or too large for memory.}
+\label{tab:timings}
+\end{table}
+
+Three observations stand out. First, the structured formula is fastest by an order of magnitude and scales linearly. Second, the banded normal equations are the best general-purpose method for this matrix: they are direct and linear in $N$, and they lose far fewer digits than the bound $\varepsilon\kappa(A)^2\approx10^{-4}$ at $N=10^6$ allows. Their weakness from Figure~\ref{fig:accuracy} does not bite at this conditioning. Third, the circulant preconditioner helps a great deal but does not make conjugate gradients independent of $N$. The iteration count grows from 61 to 627, and at $N=10^6$ each iteration is also slow, because $n=999\,991=17\cdot59\cdot997$ is an awkward FFT length: one forward and inverse FFT pair takes 18 times longer than at length $10^6$. Unpreconditioned LSQR and dense QR do not scale.
+
+\section{Beyond the mean}\label{sec:beyond}
+
+\subsection{Sampling the posterior}
+
+The mean alone hides the nine dimensions that the data cannot resolve. Matheron's rule \cite{journel1978} turns any prior draw into an exact posterior draw: if $\tilde x\sim N(0,\sigma^2I)$, then
+\[
+\tilde x+A^+(s-A\tilde x)\ \sim\ x\mid s.
+\]
+Each sample satisfies $Ax=s$ exactly, and with the $O(N)$ formula each sample costs $O(N)$:
+\lstinputlisting[firstline=15,lastline=15]{fragments/posterior_samples.py}
+With 4000 samples the average variance matches $9\sigma^2/N$ to three digits.
+
+\subsection{Other priors}
+
+The minimum-norm solution is optimal for the i.i.d.\ Gaussian prior and only for it. A different prior gives a different answer, and sometimes a much better one.
+
+\paragraph{Binary values.} Suppose each $x_i\in\{0,1\}$. By Proposition~\ref{prop:param}, the values in class $r$ are $p_r+c_i$, and they can all lie in $\{0,1\}$ only if $p_r=-\min_{i\in I_r}c_i$, unless the class is constant. So the sums determine $x$ exactly unless one of the ten classes is constant, which happens with probability $2^{1-N_r}$ for class $r$. A single constant class can still be resolved by $\sum_rp_r=s_1$:
+\lstinputlisting[firstline=16,lastline=26]{fragments/binary_recovery.py}
+For $N=200$ this recovers $x$ exactly, while the Gaussian conditional mean is off by up to $0.24$. In general, a discrete or bounded prior can remove the ambiguity that a Gaussian prior leaves, at the price of an integer program; here the structure makes that program trivial.
+
+\paragraph{Sparse values.} With a Laplace prior the maximum a posteriori estimate solves $\min\|x\|_1$ subject to $Ax=s$ (basis pursuit), a linear program whose solutions have at most $n$ nonzeros. It is the end point $\lambda\to0$ of the LASSO path \cite{efron2004}.
+
+\paragraph{Unequal variances, correlation, a prior mean.} With $x\sim N(\mu_0,\Sigma)$ the conditional mean is $\mu_0+\Sigma A^\top(A\Sigma A^\top)^{-1}(s-A\mu_0)$, the solution of $\min(x-\mu_0)^\top\Sigma^{-1}(x-\mu_0)$ subject to $Ax=s$. This is an equality-constrained quadratic program, the same structure as minimum-variance portfolio construction with linear constraints.
+
+\subsection{Noisy sums}\label{sec:noisy}
+
+If $s=Ax+e$ with $e\sim N(0,\tau^2I)$, then $\E[x\mid s]=A^\top(AA^\top+\lambda I)^{-1}s$ with $\lambda=\tau^2/\sigma^2$, which is ridge regression, and it tends to $A^+s$ as $\tau\to0$. The banded Cholesky factorisation of $AA^\top+\lambda I$ computes it in $O(N)$, and the Kalman smoother computes it with the noise variance added in the gain:
+\lstinputlisting[firstline=24,lastline=24]{fragments/kalman_smoother.py}
+For $N=1000$ and $\tau\in\{0.01,0.1,1\}$ the two agree to $3\times10^{-13}$, and the smoothed variances agree with the diagonal of $\sigma^2(I-A^\top(AA^\top+\lambda I)^{-1}A)$ to $2\times10^{-14}$.
+
+The exact relations of Proposition~\ref{prop:param} are lost, and with them the remarkable accuracy of the noiseless case. Each difference $s_{j+1}-s_j$ now carries noise of variance $2\tau^2$, and the offsets $c_i$ accumulate it along each class like a random walk. Distant sums therefore say little about a given entry, the information becomes local, and the error per entry stops decaying like $9\sigma^2/N$. In Figure~\ref{fig:example} (right) it levels off near $0.06\sigma^2$ for $\tau=0.1$ and is still falling, but already well above $9\sigma^2/N$, at $N=5000$ for $\tau=0.01$. At $N=1000$ the root-mean-square error per entry is $0.11$, $0.12$, $0.26$ and $0.68$ for $\tau=0$, $0.01$, $0.1$ and $1$. Even small noise on the sums matters once $N$ is large.
+
+\section{Conclusion}
+
+An underdetermined system has a solution set, not a solution, and choosing among its members is a modelling decision. For the window sums of ten values the solution set has a simple form: every solution is fixed by ten class levels that sum to a known value, and the null space consists of the ten-periodic zero-sum patterns. These patterns are exactly what the data cannot reveal.
+
+Under an i.i.d.\ Gaussian prior the right answer is the minimum-norm solution, which is also the conditional mean, and it leaves a total error of $9\sigma^2$ spread evenly, about $9\sigma^2/N$ per entry. Exploiting the structure computes it in $O(N)$ additions, 7\,ms for a million unknowns, and a Kalman smoother computes it online, with variances, and handles noisy sums. Noise, however, removes the $1/N$ decay: the error per entry then levels off at a floor set by $\tau$. Without the structure, QR or seminormal equations are the safe direct methods for general $A$, and the normal equations fail when $\kappa(A)$ is large. For this matrix, whose condition number grows only linearly, the banded normal equations are nevertheless the best general-purpose choice. Kaczmarz is far too slow, and conjugate gradients become usable once preconditioned by a circulant, though their iteration count still grows with $N$. Posterior samples show what the mean hides. A different prior can change the answer completely: for binary values the same sums determine $x$ exactly.
+
+\begin{thebibliography}{99}
+\bibitem{bjorck1996} \AA.~Bj\"orck, \emph{Numerical Methods for Least Squares Problems}, SIAM, 1996.
+\bibitem{chan1988} T.~F.~Chan, An optimal circulant preconditioner for Toeplitz systems, \emph{SIAM Journal on Scientific and Statistical Computing} 9(4), 766--771, 1988.
+\bibitem{efron2004} B.~Efron, T.~Hastie, I.~Johnstone and R.~Tibshirani, Least angle regression, \emph{Annals of Statistics} 32(2), 407--499, 2004.
+\bibitem{golub2013} G.~H.~Golub and C.~F.~Van~Loan, \emph{Matrix Computations}, 4th ed., Johns Hopkins University Press, 2013.
+\bibitem{hastie2022} T.~Hastie, A.~Montanari, S.~Rosset and R.~J.~Tibshirani, Surprises in high-dimensional ridgeless least squares interpolation, \emph{Annals of Statistics} 50(2), 949--986, 2022.
+\bibitem{higham2002} N.~J.~Higham, \emph{Accuracy and Stability of Numerical Algorithms}, 2nd ed., SIAM, 2002.
+\bibitem{journel1978} A.~G.~Journel and C.~J.~Huijbregts, \emph{Mining Geostatistics}, Academic Press, 1978.
+\bibitem{kaczmarz1937} S.~Kaczmarz, Angen\"aherte Aufl\"osung von Systemen linearer Gleichungen, \emph{Bulletin International de l'Acad\'emie Polonaise des Sciences et des Lettres A} 35, 355--357, 1937.
+\bibitem{kalman1960} R.~E.~Kalman, A new approach to linear filtering and prediction problems, \emph{Journal of Basic Engineering} 82(1), 35--45, 1960.
+\bibitem{paige1973} C.~C.~Paige, An error analysis of a method for solving matrix equations, \emph{Mathematics of Computation} 27(122), 355--359, 1973.
+\bibitem{paige1982} C.~C.~Paige and M.~A.~Saunders, LSQR: an algorithm for sparse linear equations and sparse least squares, \emph{ACM Transactions on Mathematical Software} 8(1), 43--71, 1982.
+\bibitem{rts1965} H.~E.~Rauch, F.~Tung and C.~T.~Striebel, Maximum likelihood estimates of linear dynamic systems, \emph{AIAA Journal} 3(8), 1445--1450, 1965.
+\bibitem{strohmer2009} T.~Strohmer and R.~Vershynin, A randomized Kaczmarz algorithm with exponential convergence, \emph{Journal of Fourier Analysis and Applications} 15(2), 262--278, 2009.
+\bibitem{trefethen1997} L.~N.~Trefethen and D.~Bau~III, \emph{Numerical Linear Algebra}, SIAM, 1997.
+\end{thebibliography}
+
+
+
+\appendix
+
+\section{Code}\label{app:code}
+
+Each script is self-contained, with PEP~723 inline metadata, so \texttt{uv run fragments/<name>.py} installs its dependencies and runs it. Each script prints a check against an independent computation. Unless stated otherwise they use $n=991$ sums, so $N=1000$. The later scripts import \texttt{moving\_sum} and \texttt{conditional\_mean} from the first one. Figures~\ref{fig:example} and~\ref{fig:accuracy}, Table~\ref{tab:kappa} and the gradient-descent check are produced by \texttt{underdetermined.py}; Table~\ref{tab:timings} by \texttt{timings.py}, which takes about four minutes.
+
+\subsection{\texorpdfstring{The $O(N)$ conditional mean}{The O(N) conditional mean}}
+\lstinputlisting{fragments/mean_by_recursion.py}
+
+\subsection{Kalman filter and Rauch--Tung--Striebel smoother}
+\lstinputlisting{fragments/kalman_smoother.py}
+
+\subsection{QR, seminormal and normal equations}
+\lstinputlisting{fragments/qr_seminormal.py}
+
+\subsection{Conjugate gradients with a circulant preconditioner}
+\lstinputlisting{fragments/pcg_circulant.py}
+
+\subsection{Posterior samples}
+\lstinputlisting{fragments/posterior_samples.py}
+
+\subsection{Binary values}
+\lstinputlisting{fragments/binary_recovery.py}
+
+\subsection{Kaczmarz}
+\lstinputlisting{fragments/kaczmarz.py}
+
+\subsection{Noisy sums}
+\lstinputlisting{fragments/noisy_sums.py}
+
+\subsection{Timings}
+\lstinputlisting{fragments/timings.py}
+\end{document}

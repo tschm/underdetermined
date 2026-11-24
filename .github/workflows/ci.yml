@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Run the checks and regenerate the figures
+        run: uv run underdetermined.py
+      - name: Run the fragments
+        working-directory: fragments
+        run: |
+          for f in mean_by_recursion kalman_smoother qr_seminormal pcg_circulant \
+                   posterior_samples binary_recovery noisy_sums kaczmarz; do
+            echo "== $f"; uv run "$f.py"
+          done
+
+  paper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: xu-cheng/latex-action@v3
+        with:
+          root_file: underdetermined.tex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: underdetermined-pdf
+          path: underdetermined.pdf
