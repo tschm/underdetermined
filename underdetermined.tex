@@ -9,6 +9,9 @@
 \usepackage{xcolor}
 \usepackage{listings}
 \usepackage[hidelinks]{hyperref}
+\usepackage{attachfile2}
+\attachfilesetup{color=0 0 0,mimetype=text/plain}
+\newcommand{\script}[2]{\textattachfile[ucfilespec={\detokenize{#2}},description={Python script}]{\detokenize{#1}}{\texttt{\detokenize{#2}}}}
 
 \lstset{language=Python,basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
   keywordstyle=\color{blue!60!black},commentstyle=\color{green!40!black},stringstyle=\color{red!50!black},
@@ -429,7 +432,7 @@ The conditional mean is at least as good as this estimator.
 
 \section{Code}\label{app:code}
 
-All scripts are in the repository \url{https://github.com/tschm/underdetermined}. Each is self-contained, with PEP~723 inline metadata, so \texttt{uv run <script>.py} installs its dependencies and runs it, and each prints a check against an independent computation.
+The scripts are attached to this PDF: click a name in the table below to open it (in Acrobat, Preview or any reader that supports file attachments). Save them into one folder; they are also available from the author on request. Each is self-contained, with PEP~723 inline metadata, so \texttt{uv run <script>.py} installs its dependencies and runs it, and each prints a check against an independent computation.
 
 \begin{center}
 \footnotesize
@@ -437,16 +440,16 @@ All scripts are in the repository \url{https://github.com/tschm/underdetermined}
 \toprule
 Script & Produces or checks\\
 \midrule
-\texttt{underdetermined.py} & Figures~\ref{fig:example} and~\ref{fig:accuracy}, Table~\ref{tab:kappa}, Proposition~\ref{prop:cond}, gradient descent\\
-\texttt{fragments/mean\_by\_recursion.py} & the $O(N)$ formula \eqref{eq:closed} against the pseudoinverse\\
-\texttt{fragments/kalman\_smoother.py} & Kalman/RTS smoother against \eqref{eq:closed}, \eqref{eq:var} and an AR(1) prior\\
-\texttt{fragments/qr\_seminormal.py} & QR, seminormal and normal equations\\
-\texttt{fragments/pcg\_circulant.py} & CG with and without the circulant preconditioner\\
-\texttt{fragments/kaczmarz.py} & cyclic and randomised Kaczmarz, with the Strohmer--Vershynin bound\\
-\texttt{fragments/posterior\_samples.py} & Matheron's rule\\
-\texttt{fragments/binary\_recovery.py} & exact recovery of binary values\\
-\texttt{fragments/noisy\_sums.py} & Kalman smoother against ridge regression, variances\\
-\texttt{fragments/timings.py} & Table~\ref{tab:timings} (about four minutes)\\
+\script{underdetermined.py}{underdetermined.py} & Figures~\ref{fig:example} and~\ref{fig:accuracy}, Table~\ref{tab:kappa}, Proposition~\ref{prop:cond}, gradient descent\\
+\script{fragments/mean_by_recursion.py}{mean_by_recursion.py} & the $O(N)$ formula \eqref{eq:closed} against the pseudoinverse\\
+\script{fragments/kalman_smoother.py}{kalman_smoother.py} & Kalman/RTS smoother against \eqref{eq:closed}, \eqref{eq:var} and an AR(1) prior\\
+\script{fragments/qr_seminormal.py}{qr_seminormal.py} & QR, seminormal and normal equations\\
+\script{fragments/pcg_circulant.py}{pcg_circulant.py} & CG with and without the circulant preconditioner\\
+\script{fragments/kaczmarz.py}{kaczmarz.py} & cyclic and randomised Kaczmarz, with the Strohmer--Vershynin bound\\
+\script{fragments/posterior_samples.py}{posterior_samples.py} & Matheron's rule\\
+\script{fragments/binary_recovery.py}{binary_recovery.py} & exact recovery of binary values\\
+\script{fragments/noisy_sums.py}{noisy_sums.py} & Kalman smoother against ridge regression, variances\\
+\script{fragments/timings.py}{timings.py} & Table~\ref{tab:timings} (about four minutes)\\
 \bottomrule
 \end{tabular}
 \end{center}
